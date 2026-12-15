@@ -77,7 +77,7 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
                 <label className="py-2"><input type="checkbox" name="includeActive" value="1" /> Include open and locked games</label>
                 <button className="rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500">Download CSV</button>
             </form>
-            <p className="mt-3 text-slate-400">{stats.label} - One row per pick. Athlete and parlay numbers apply only within this file. Unrecognized betting lines are blank. Profit assumes one unit per pick.</p>
+            <p className="mt-3 text-slate-400">{stats.label} - One row per pick, including the participant’s display name. Athlete and parlay numbers apply only within this file. Unrecognized betting lines are blank. Profit assumes one unit per pick.</p>
         </details>}
 
         <section className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-sm">

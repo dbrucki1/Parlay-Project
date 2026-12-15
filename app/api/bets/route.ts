@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     let cursor: string | undefined;
     while (true) {
         let query = db.from("parlays").select(
-            "id,game_date,week,primetime_type,total_odds,picks(team_name,player_name,bet_type,selection,odds,result,parlay_killer)"
+            "id,game_date,week,primetime_type,total_odds,picks(profiles(display_name),team_name,player_name,bet_type,selection,odds,result,parlay_killer)"
         ).order("id").limit(250);
         if (cursor) query = query.gt("id", cursor);
         if (season !== "all") query = query.gte("game_date", season + "-03-01").lt("game_date", (Number(season) + 1) + "-03-01");

@@ -64,6 +64,7 @@ test("guest dashboard shows current and completed games without mutation control
 test("guest stats render completed results and profit without a login", async () => {
     const completed = { ...game, total_odds: 600, status: "complete", picks: [{ ...game.picks[0], result: "win", parlay_killer: false }] };
     const db = {
+        auth: { getUser: async () => ({ data: { user: null } }) },
         from: table => ({
             select() { return this; },
             eq(column, value) { assert.equal(column, "status"); assert.equal(value, "complete"); return this; },
@@ -74,6 +75,7 @@ test("guest stats render completed results and profit without a login", async ()
     const Page = loadTs("app/stats/page.tsx", { "@/lib/supabase-server": { getSupabaseServerClient: async () => db } }).default;
     const html = renderToStaticMarkup(await Page());
     assert.match(html, /Profit/);
+    assert.doesNotMatch(html, /Download CSV/);
     assert.match(html, /\+6.00 units/);
     assert.match(html, /Player One/);
 });
@@ -83,7 +85,8 @@ test("recent form follows game date and ignores later pushes", async () => {
         { ...game, id: "newer-loss", game_date: "2026-09-11", status: "complete", picks: [{ ...game.picks[0], result: "loss" }] },
         { ...game, id: "old-win", game_date: "2025-12-01", status: "complete", picks: [{ ...game.picks[0], result: "win" }] }
     ];
-    const db = { from: table => ({
+    const db = {
+        auth: { getUser: async () => ({ data: { user: null } }) }, from: table => ({
         select() { return this; }, eq() { return this; }, order() { return this; },
         then(resolve) { return Promise.resolve({ data: table === "parlays" ? results : profiles, error: null }).then(resolve); }
     }) };

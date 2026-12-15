@@ -41,7 +41,7 @@ export type StatsDataset = {
     betTypeWinRates: BetTypeWinRates;
 };
 
-export default function StatsDashboard({ datasets }: { datasets: StatsDataset[] }) {
+export default function StatsDashboard({ datasets, canExport }: { datasets: StatsDataset[]; canExport: boolean }) {
     const [period, setPeriod] = useState("all");
     const stats = datasets.find(dataset => dataset.value === period) ?? datasets[0];
     const recordHeadings = ["Player", "Picks", "Wins", "Losses", "Pushes", "Parlay killers", "Win rate", "Recent form", "Best W streak", "Worst L streak"];
@@ -57,6 +57,28 @@ export default function StatsDashboard({ datasets }: { datasets: StatsDataset[] 
                 </select>
             </div>
         </div>
+
+        {canExport && <details className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-200">
+            <summary className="cursor-pointer font-semibold text-blue-300">Export betting data</summary>
+            <form action="/api/bets" method="get" className="mt-4 flex flex-wrap items-end gap-4">
+                <input type="hidden" name="season" value={period} />
+                <label>Week<select name="week" className="mt-1 block rounded bg-slate-800 p-2">
+                    <option value="">All weeks</option>
+                    {Array.from({ length: 22 }, (_, i) => <option key={i} value={i+1}>{i+1}</option>)}
+                </select></label>
+                <label>Game type<select name="window" className="mt-1 block rounded bg-slate-800 p-2">
+                    <option value="">All games</option>
+                    {["MNF", "TNF", "SNF", "special"].map(type => <option key={type}>{type}</option>)}
+                </select></label>
+                <label>Columns<select name="metrics" className="mt-1 block rounded bg-slate-800 p-2">
+                    <option value="1">Include calculated stats</option>
+                    <option value="0">Betting data only</option>
+                </select></label>
+                <label className="py-2"><input type="checkbox" name="includeActive" value="1" /> Include open and locked games</label>
+                <button className="rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500">Download CSV</button>
+            </form>
+            <p className="mt-3 text-slate-400">{stats.label} - One row per pick. Athlete and parlay numbers apply only within this file. Unrecognized betting lines are blank. Profit assumes one unit per pick.</p>
+        </details>}
 
         <section className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-sm">
             <div className="border-b border-slate-700 px-5 py-4">

@@ -6,7 +6,7 @@ export type PrimeTimeGame = {
     time: string;
 };
 
-const TEAM_ABBREVIATIONS: Record<string, string> = {
+export const TEAM_ABBREVIATIONS: Record<string, string> = {
     "49ers": "SF",
     Bears: "CHI",
     Bengals: "CIN",

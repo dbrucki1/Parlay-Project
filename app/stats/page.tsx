@@ -286,7 +286,8 @@ export default async function StatsPage() {
         ))
     ];
 
-    return <StatsDashboard datasets={datasets} />;
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    return <StatsDashboard datasets={datasets} canExport={!!user && !authError && !user.is_anonymous} />;
 }
 
 function formatPercent(value: number) {

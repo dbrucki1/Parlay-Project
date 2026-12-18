@@ -5,6 +5,7 @@ import { americanOddsToProbability, formatAverageAmericanOdds } from "@/lib/odds
 import { calculateParlayProfit } from "@/lib/profit";
 import { buildEntityWinRates } from "@/lib/entity-win-rates";
 import { buildBetTypeWinRates } from "@/lib/bet-type-win-rates";
+import { buildOpponentWinRates } from "@/lib/opponent-win-rates";
 
 type ParlayOutcome = "win" | "loss" | "push";
 
@@ -55,6 +56,7 @@ export default async function StatsPage() {
             .from("parlays")
             .select(`
                 id,
+                    title,
                     game_date,
                     status,
                     total_odds,
@@ -273,7 +275,8 @@ export default async function StatsPage() {
             winRate: formatWinRate(periodWins, periodWins + periodLosses), groupStats, playerStats: records,
             chartSeries: buildWinRateDataset(games), dates: games.map(parlay => parlay.game_date),
             entityWinRates: buildEntityWinRates(games.flatMap(parlay => parlay.picks)),
-            betTypeWinRates: buildBetTypeWinRates(games.flatMap(parlay => parlay.picks))
+            betTypeWinRates: buildBetTypeWinRates(games.flatMap(parlay => parlay.picks)),
+            opponentWinRates: buildOpponentWinRates(games)
         };
     }
 

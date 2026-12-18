@@ -62,7 +62,9 @@ test("guest dashboard shows current and completed games without mutation control
     assert.doesNotMatch(html, /Upcoming Games|<form|<button/);
 });
 test("guest stats render completed results and profit without a login", async () => {
-    const completed = { ...game, total_odds: 600, status: "complete", picks: [{ ...game.picks[0], result: "win", parlay_killer: false }] };
+    const completed = { ...game, total_odds: 600, status: "complete", picks: [
+        { ...game.picks[0], team_name: "BAL", result: "win", parlay_killer: false }
+    ] };
     const db = {
         auth: { getUser: async () => ({ data: { user: null } }) },
         from: table => ({
@@ -78,6 +80,12 @@ test("guest stats render completed results and profit without a login", async ()
     assert.doesNotMatch(html, /Download CSV/);
     assert.match(html, /\+6.00 units/);
     assert.match(html, /Player One/);
+    const opponentSection = html.slice(html.indexOf(">Win rate against team</h2>"));
+    assert.ok(html.indexOf(">Win rate by bet type</h2>") < html.indexOf(">Win rate against team</h2>"));
+    assert.match(opponentSection, /Picks by.*Whole group.*Player One/);
+    assert.match(opponentSection, /Highlight.*All teams.*>PIT<.*Sort by.*Win percentage.*Total wins.*Alphabetically/);
+    assert.doesNotMatch(opponentSection, /Bet includes|>BAL</);
+    assert.match(opponentSection, /<table aria-label="Win rate against team".*>PIT<.*100\.0%/);
 });
 test("recent form follows game date and ignores later pushes", async () => {
     const results = [

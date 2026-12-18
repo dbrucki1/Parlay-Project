@@ -5,12 +5,19 @@ import type { EntityKind, EntityRecord, EntityWinRates } from "@/lib/entity-win-
 
 type SortOrder = "winRate" | "wins" | "alphabetical";
 
-export default function EntityWinRateChart({ data, users }: { data: EntityWinRates; users: { id: string; name: string }[] }) {
+type Props = { users: { id: string; name: string }[] } & (
+    { againstTeam: true; data: EntityWinRates["team"] } |
+    { againstTeam?: false; data: EntityWinRates }
+);
+
+export default function EntityWinRateChart(props: Props) {
+    const { users, againstTeam } = props;
     const [kind, setKind] = useState<EntityKind>("player");
     const [scope, setScope] = useState("group");
     const [selected, setSelected] = useState("");
     const [sortOrder, setSortOrder] = useState<SortOrder>("winRate");
-    const records = [...(data[kind][scope] ?? [])]
+    const scopedRecords = againstTeam ? props.data[scope] : props.data[kind][scope];
+    const records = [...(scopedRecords ?? [])]
         .filter(record => record.wins + record.losses > 0)
         .sort((a, b) => {
             if (sortOrder === "alphabetical") return a.name.localeCompare(b.name);
@@ -20,14 +27,16 @@ export default function EntityWinRateChart({ data, users }: { data: EntityWinRat
     const selectedRecord = records.find(record => record.name.toLocaleLowerCase() === selected) ?? null;
 
     return <section className="rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-100">Win rate by player or team</h2>
-        <p className="mt-1 text-sm text-slate-400">Completed picks that name each player or team. Pushes are excluded from win rates; each pick counts once.</p>
+        <h2 className="text-lg font-bold text-slate-100">{againstTeam ? "Win rate against team" : "Win rate by player or team"}</h2>
+        <p className="mt-1 text-sm text-slate-400">{againstTeam
+            ? "Completed picks grouped by the opposing team. Pushes are excluded from win rates."
+            : "Completed picks that name each player or team. Pushes are excluded from win rates; each pick counts once."}</p>
         <div className="mt-5 flex flex-wrap gap-3">
-            <label className="flex flex-col gap-1 text-sm text-slate-300">Bet includes
+            {!againstTeam && <label className="flex flex-col gap-1 text-sm text-slate-300">Bet includes
                 <select value={kind} onChange={event => { setKind(event.target.value as EntityKind); setSelected(""); }} className="rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100">
                     <option value="player">Player</option><option value="team">Team</option>
                 </select>
-            </label>
+            </label>}
             <label className="flex flex-col gap-1 text-sm text-slate-300">Picks by
                 <select value={scope} onChange={event => { setScope(event.target.value); setSelected(""); }} className="rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100">
                     <option value="group">Whole group</option>
@@ -36,7 +45,7 @@ export default function EntityWinRateChart({ data, users }: { data: EntityWinRat
             </label>
             <label className="flex min-w-48 flex-col gap-1 text-sm text-slate-300">Highlight
                 <select value={selectedRecord ? selected : ""} onChange={event => setSelected(event.target.value)} className="rounded-md border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100">
-                    <option value="">All {kind === "player" ? "players" : "teams"}</option>
+                    <option value="">All {againstTeam || kind === "team" ? "teams" : "players"}</option>
                     {[...records].sort((a, b) => a.name.localeCompare(b.name)).map(record => <option key={record.name.toLocaleLowerCase()} value={record.name.toLocaleLowerCase()}>{record.name}</option>)}
                 </select>
             </label>
@@ -49,7 +58,10 @@ export default function EntityWinRateChart({ data, users }: { data: EntityWinRat
             </label>
         </div>
         {selectedRecord && <p className="mt-5 text-sm text-slate-300"><strong className="text-slate-100">{selectedRecord.name}:</strong> {rate(selectedRecord).toFixed(1)}% · {selectedRecord.wins} wins, {selectedRecord.losses} losses{selectedRecord.pushes ? `, ${selectedRecord.pushes} pushes` : ""}</p>}
-        {!records.length ? <p className="py-10 text-center text-slate-500">No decided picks with a {kind} for this selection.</p> :
+        {!records.length ? <p className="py-10 text-center text-slate-500">{againstTeam
+            ? "No decided picks with an identifiable opponent for this selection."
+            : `No decided picks with a ${kind} for this selection.`}</p> :
+            againstTeam ? <OpponentWinRateTable records={records} highlighted={selectedRecord} /> :
             <div className="mt-5 max-h-[32rem] space-y-3 overflow-y-auto pr-2">
                 {records.map(record => {
                     const percentage = rate(record);
@@ -62,6 +74,30 @@ export default function EntityWinRateChart({ data, users }: { data: EntityWinRat
                 })}
             </div>}
     </section>;
+}
+
+function OpponentWinRateTable({ records, highlighted }: { records: EntityRecord[]; highlighted: EntityRecord | null }) {
+    return <div className="mt-5 max-h-[32rem] overflow-auto rounded-lg border border-slate-700">
+        <table aria-label="Win rate against team" className="w-full min-w-96 text-sm">
+            <thead className="sticky top-0 bg-slate-800 text-xs font-semibold uppercase tracking-wide text-slate-300">
+                <tr>
+                    <th scope="col" className="px-4 py-3 text-left">Opponent</th>
+                    {["Wins", "Losses", "Pushes", "Win rate"].map(label =>
+                        <th key={label} scope="col" className="whitespace-nowrap px-4 py-3 text-right">{label}</th>
+                    )}
+                </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800 text-right tabular-nums text-slate-300">
+                {records.map(record => <tr key={record.name} className={record === highlighted ? "bg-blue-950/60" : "bg-slate-950/30"}>
+                    <th scope="row" className="px-4 py-3 text-left font-semibold text-slate-100">{record.name}</th>
+                    <td className="px-4 py-3 text-emerald-300">{record.wins}</td>
+                    <td className="px-4 py-3 text-red-300">{record.losses}</td>
+                    <td className="px-4 py-3 text-amber-300">{record.pushes}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-100">{rate(record).toFixed(1)}%</td>
+                </tr>)}
+            </tbody>
+        </table>
+    </div>;
 }
 
 function rate(record: EntityRecord) {

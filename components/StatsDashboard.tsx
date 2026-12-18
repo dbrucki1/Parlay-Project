@@ -39,11 +39,13 @@ export type StatsDataset = {
     dates: string[];
     entityWinRates: EntityWinRates;
     betTypeWinRates: BetTypeWinRates;
+    opponentWinRates: EntityWinRates["team"];
 };
 
 export default function StatsDashboard({ datasets, canExport }: { datasets: StatsDataset[]; canExport: boolean }) {
     const [period, setPeriod] = useState("all");
     const stats = datasets.find(dataset => dataset.value === period) ?? datasets[0];
+    const users = stats.playerStats.map(player => ({ id: player.id, name: player.name }));
     const recordHeadings = ["Player", "Picks", "Wins", "Losses", "Pushes", "Parlay killers", "Win rate", "Recent form", "Best W streak", "Worst L streak"];
     const oddsHeadings = ["Player", "Average odds", "Average winning odds", "Implied win probability", "Performance vs. expected"];
 
@@ -149,8 +151,9 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
             <div className="mb-5"><h2 className="text-lg font-bold text-slate-100">Win percentage over time</h2></div>
             <WinRateChart series={stats.chartSeries} dates={stats.dates} />
         </section>
-        <EntityWinRateChart data={stats.entityWinRates} users={stats.playerStats.map(player => ({ id: player.id, name: player.name }))} />
-        <BetTypeWinRateChart data={stats.betTypeWinRates} users={stats.playerStats.map(player => ({ id: player.id, name: player.name }))} />
+        <EntityWinRateChart data={stats.entityWinRates} users={users} />
+        <BetTypeWinRateChart data={stats.betTypeWinRates} users={users} />
+        <EntityWinRateChart againstTeam data={stats.opponentWinRates} users={users} />
     </main>;
 }
 

@@ -4,6 +4,7 @@ import CreateGameForm from "@/components/CreateGameForm";
 import { ensurePrimeTimeGames } from "@/app/actions/games";
 import UpcomingGameCard from "@/components/UpcomingGameCard";
 import { compareGamesNewestFirst } from "@/lib/game-time";
+import { getBadBeatPickId, isBadBeatsTableMissing } from "@/lib/bad-beats";
 import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
 import type { Parlay } from "@/lib/types";
 
@@ -76,6 +77,25 @@ export default async function Dashboard() {
                 </div> : <p className="text-slate-400">{section.empty}</p>}
             </section>)}
         </main>;
+    }
+
+    const eligiblePicks = new Map<string, string>();
+    if (!user.is_anonymous && profiles?.some(profile => profile.id === user.id)) {
+        for (const game of completedGames) {
+            const pickId = getBadBeatPickId(game);
+            if (pickId) eligiblePicks.set(game.id, pickId);
+        }
+    }
+    const pickIds = [...eligiblePicks.values()];
+    const reportedPicks = new Set<string>();
+    for (let offset = 0; offset < pickIds.length; offset += 100) {
+        const { data, error } = await supabase.from("bad_beats").select("pick_id").in("pick_id", pickIds.slice(offset, offset + 100));
+        if (error) {
+            if (!isBadBeatsTableMissing(error)) console.error("Error loading Bad Beat status:", error);
+            eligiblePicks.clear();
+            break;
+        }
+        for (const report of data) reportedPicks.add(report.pick_id);
     }
 
     return (
@@ -173,16 +193,16 @@ export default async function Dashboard() {
 
                 {completedGames.length > 0 && (
                     <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 pr-4">
-                        {completedGames.map((parlay) => (
-
-                            <GameCard
+                        {completedGames.map(parlay => {
+                            const pickId = eligiblePicks.get(parlay.id);
+                            return <GameCard
                                 key={parlay.id}
                                 parlay={parlay}
                                 profiles={profiles ?? []}
                                 currentUserId={user.id}
-                            />
-
-                        ))}
+                                badBeat={pickId ? { pickId, reported: reportedPicks.has(pickId) } : undefined}
+                            />;
+                        })}
                     </div>
                 )}
 

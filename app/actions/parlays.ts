@@ -43,6 +43,7 @@ export async function deleteGame(formData: FormData) {
 
     if (error) throw error;
     revalidatePath("/dashboard");
+    revalidatePath("/bad-beats");
 }
 
 export async function promoteGame(formData: FormData) {

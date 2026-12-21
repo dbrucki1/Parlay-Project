@@ -9,19 +9,22 @@ import DeleteGameButton from "./DeleteGameButton";
 import LockPickButton from "./LockPickButton";
 import GameResultsForm from "./GameResultsForm";
 import GameStartTime from "./GameStartTime";
+import type { BadBeatControl } from "@/lib/bad-beats";
 
 
 interface GameCardProps {
     parlay: Parlay;
     profiles: Profile[];
     currentUserId: string | null;
+    badBeat?: BadBeatControl;
 }
 
 
 export default function GameCard({
     parlay,
     profiles,
-    currentUserId
+    currentUserId,
+    badBeat
 }: GameCardProps) {
 
     const [isEnteringResults, setIsEnteringResults] = useState(false);
@@ -163,6 +166,7 @@ export default function GameCard({
                 parlay={parlay}
                 profiles={profiles}
                 currentUserId={currentUserId}
+                badBeat={badBeat}
                 showResults={parlay.status === "locked" || parlay.status === "complete"}
                 showPickForms={
                     Boolean(currentUserId) &&

@@ -1,6 +1,9 @@
 import { Pick, Profile } from "@/lib/types";
 import AddPickForm from "./AddPickForm";
 import LockPickButton from "./LockPickButton";
+import Link from "next/link";
+import BadBeatButton from "./BadBeatButton";
+import type { BadBeatControl } from "@/lib/bad-beats";
 
 interface PickRowProps {
     profile: Profile;
@@ -11,6 +14,7 @@ interface PickRowProps {
     showPickForm: boolean;
     parlayId: string;
     gameTitle: string;
+    badBeat?: BadBeatControl;
 }
 
 export default function PickRow({
@@ -21,7 +25,8 @@ export default function PickRow({
     showResultColor,
     showPickForm,
     parlayId,
-    gameTitle
+    gameTitle,
+    badBeat
 }: PickRowProps) {
 
     const outcome = showResultColor && pick?.result
@@ -91,8 +96,8 @@ export default function PickRow({
                 </span>
             </div>
 
-            {pick && showResult && (
-                outcome ? (
+            {pick && showResult && <div className="flex items-end justify-between gap-2">
+                {outcome ? (
                     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${outcome.badge}`}>
                         <span aria-hidden="true">{outcome.icon}</span>
                         {outcome.label}
@@ -101,8 +106,14 @@ export default function PickRow({
                     <span className="inline-flex rounded-full border border-slate-600 bg-slate-800/60 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-slate-300">
                         Pending
                     </span>
-                )
-            )}
+                )}
+                {badBeat && (badBeat.reported ? (
+                    <Link href={`/bad-beats#bad-beat-${pick.id}`}
+                        className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/10">
+                        View Bad Beat
+                    </Link>
+                ) : <BadBeatButton pickId={pick.id} selection={pick.selection} />)}
+            </div>}
 
             {showPickForm && !pick?.is_locked && (
                 <div className="flex flex-wrap gap-2">

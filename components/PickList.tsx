@@ -1,5 +1,6 @@
 import { Parlay, Profile } from "@/lib/types";
 import PickRow from "./PickRow";
+import type { BadBeatControl } from "@/lib/bad-beats";
 
 
 interface PickListProps {
@@ -8,6 +9,7 @@ interface PickListProps {
     currentUserId: string | null;
     showResults: boolean;
     showPickForms: boolean;
+    badBeat?: BadBeatControl;
 }
 
 
@@ -16,7 +18,8 @@ export default function PickList({
     profiles,
     currentUserId,
     showResults,
-    showPickForms
+    showPickForms,
+    badBeat
 }: PickListProps) {
 
 
@@ -41,6 +44,7 @@ export default function PickList({
                         showResult={showResults}
                         showResultColor={parlay.status === "locked" || parlay.status === "complete"}
                         showPickForm={showPickForms}
+                        badBeat={badBeat?.pickId === pick?.id ? badBeat : undefined}
                         parlayId={parlay.id}
                         gameTitle={parlay.title}
                     />

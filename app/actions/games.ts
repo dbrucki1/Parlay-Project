@@ -6,6 +6,7 @@ import { abbreviateMatchup, PRIME_TIME_GAMES_2026 } from "@/lib/prime-time-sched
 import { getPrimetimeType } from "@/lib/primetime-type";
 import { revalidatePath } from "next/cache";
 import { easternKickoffToIso, scheduledKickoffToIso } from "@/lib/game-time";
+import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
 
 function optionalInteger(value: FormDataEntryValue | null, label: string) {
     if (value === null || value.toString().trim() === "") return null;
@@ -211,10 +212,11 @@ export async function updateGameStartTime(formData: FormData) {
     if (game.status === "complete") throw new Error("Completed games cannot be rescheduled.");
     const date = formData.get("gameDate")?.toString() ?? game.game_date;
     const startsAt = easternKickoffToIso(date, formData.get("gameTime")?.toString() ?? "");
-    const { data: updated, error: updateError } = await supabase.from("parlays")
-        .update({ game_date: date, starts_at: startsAt, schedule_kickoff_override: true })
-        .eq("id", id).neq("status", "complete")
-        .eq("game_date", game.game_date).select("id");
+    const saveKickoff = (includeOverride: boolean) => supabase.from("parlays")
+        .update({ game_date: date, starts_at: startsAt, ...(includeOverride ? { schedule_kickoff_override: true } : {}) })
+        .eq("id", id).neq("status", "complete").eq("game_date", game.game_date).select("id");
+    const result = await saveKickoff(true);
+    const { data: updated, error: updateError } = isMissingNflScheduleColumn(result.error) ? await saveKickoff(false) : result;
     if (updateError || !updated?.length) throw new Error("Start time could not be saved. Refresh and try again.");
     revalidatePath("/dashboard");
 }

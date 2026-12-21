@@ -3,6 +3,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { loadNflSchedule } from "@/lib/nfl-schedule";
 import { planNflSchedule, scheduleSeason } from "@/lib/nfl-schedule-sync";
+import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +37,9 @@ async function syncSchedule(request: Request, dryRun: boolean) {
                 db.from("dismissed_games").select("title,game_date,schedule_game_id")
                     .gte("game_date", seasonStart).lt("game_date", seasonEnd).order("game_date").order("title").range(offset, offset + pageSize - 1)
             ]);
+            if (isMissingNflScheduleColumn(parlays.error) || isMissingNflScheduleColumn(dismissed.error)) {
+                return Response.json({ error: "Apply the NFL schedule sync migration before running this endpoint." }, { headers, status: 503 });
+            }
             if (parlays.error || dismissed.error) throw parlays.error ?? dismissed.error;
             rows.push(...parlays.data);
             dismissals.push(...dismissed.data);

@@ -79,6 +79,54 @@ test("guest dashboard shows current and completed games without mutation control
     assert.match(html, /Over 200 passing yards/);
     assert.doesNotMatch(html, /Upcoming Games|<form|<button/);
 });
+test("signed-in dashboard loads before the NFL schedule migration and honors hidden games afterward", async () => {
+    let migrated = false;
+    const selects = [];
+    const games = [
+        game,
+        { ...game, id: "upcoming", title: "Upcoming matchup", status: "upcoming" },
+        { ...game, id: "complete", title: "Completed matchup", status: "complete" }
+    ];
+    const db = {
+        auth: { getUser: async () => ({ data: { user: { id: "player" } } }) },
+        from: table => {
+            let includesSchedule = false;
+            return {
+                select(fields) {
+                    if (table === "parlays") {
+                        includesSchedule = fields.includes("schedule_hidden");
+                        selects.push(includesSchedule);
+                    }
+                    return this;
+                },
+                in() { return this; },
+                order() { return table === "parlays" ? this : Promise.resolve({ data: profiles, error: null }); },
+                overrideTypes() {
+                    return Promise.resolve(includesSchedule && !migrated
+                        ? { data: null, error: { code: "42703", message: "column parlays.schedule_hidden does not exist" } }
+                        : { data: migrated ? [...games, {
+                            ...games[1], id: "hidden", title: "Hidden matchup", schedule_hidden: true
+                        }] : games, error: null });
+                }
+            };
+        }
+    };
+    const Page = loadTs("app/dashboard/page.tsx", {
+        ...uiMocks,
+        "@/app/actions/games": { ...uiMocks["@/app/actions/games"], ensurePrimeTimeGames: async () => {} },
+        "@/lib/supabase-server": { getSupabaseServerClient: async () => db }
+    }).default;
+    const html = renderToStaticMarkup(await Page());
+    assert.deepEqual(selects, [true, false]);
+    assert.match(html, /BAL vs PIT/);
+    assert.match(html, /Upcoming matchup/);
+    assert.match(html, /Completed matchup/);
+    migrated = true;
+    const migratedHtml = renderToStaticMarkup(await Page());
+    assert.deepEqual(selects, [true, false, true]);
+    assert.match(migratedHtml, /Upcoming matchup/);
+    assert.doesNotMatch(migratedHtml, /Hidden matchup/);
+});
 test("guest stats render completed results and profit without a login", async () => {
     const completed = { ...game, total_odds: 600, status: "complete", picks: [
         { ...game.picks[0], team_name: "BAL", result: "win", parlay_killer: false }

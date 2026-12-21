@@ -3,19 +3,26 @@ import { randomUUID } from "node:crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import type { ReminderStore, ReminderClaim } from "./pick-reminders";
 import type { ReminderGame } from "./reminder-schedule";
+import { isMissingNflScheduleColumn } from "./nfl-schedule-schema";
 
-const gameFields = "id, title, game_date, starts_at, status, schedule_hidden, picks(user_id, is_locked)";
+const gameFields = "id, title, game_date, starts_at, status, picks(user_id, is_locked)";
+const fieldsWithSchedule = "schedule_hidden, " + gameFields;
 
 export function createReminderStore(): ReminderStore {
     const db = getSupabaseAdminClient();
     return {
         async games(now) {
-            const { data, error } = await db.from("parlays").select(gameFields)
-                .in("status", ["upcoming", "open"]).eq("schedule_hidden", false).gt("starts_at", now.toISOString())
-                .lte("starts_at", new Date(now.getTime() + 26 * 60 * 60_000).toISOString())
-                .order("starts_at");
+            const load = (includeSchedule: boolean) => {
+                const query = db.from("parlays").select<string>(includeSchedule ? fieldsWithSchedule : gameFields)
+                    .in("status", ["upcoming", "open"]).gt("starts_at", now.toISOString())
+                    .lte("starts_at", new Date(now.getTime() + 26 * 60 * 60_000).toISOString());
+                return (includeSchedule ? query.eq("schedule_hidden", false) : query).order("starts_at")
+                    .overrideTypes<ReminderGame[], { merge: false }>();
+            };
+            const result = await load(true);
+            const { data, error } = isMissingNflScheduleColumn(result.error) ? await load(false) : result;
             if (error) throw error;
-            return (data ?? []) as ReminderGame[];
+            return data ?? [];
         },
         async users() {
             const { data, error } = await db.from("profiles").select("id").order("id");
@@ -37,9 +44,13 @@ export function createReminderStore(): ReminderStore {
             return (data?.[0] ?? null) as ReminderClaim | null;
         },
         async currentGame(id) {
-            const { data, error } = await db.from("parlays").select(gameFields).eq("id", id).maybeSingle();
+            const load = (includeSchedule: boolean) => db.from("parlays")
+                .select<string>(includeSchedule ? fieldsWithSchedule : gameFields).eq("id", id).maybeSingle()
+                .overrideTypes<ReminderGame, { merge: false }>();
+            const result = await load(true);
+            const { data, error } = isMissingNflScheduleColumn(result.error) ? await load(false) : result;
             if (error) throw error;
-            return data as ReminderGame | null;
+            return data;
         },
         async finish(claim, status, detail) {
             const { data, error } = await db.from("pick_reminders").update({

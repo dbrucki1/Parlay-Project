@@ -4,6 +4,7 @@ import CreateGameForm from "@/components/CreateGameForm";
 import { ensurePrimeTimeGames } from "@/app/actions/games";
 import UpcomingGameCard from "@/components/UpcomingGameCard";
 import { compareGamesNewestFirst } from "@/lib/game-time";
+import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
 import type { Parlay } from "@/lib/types";
 
 type DashboardGame = Parlay & { schedule_hidden?: boolean };
@@ -23,29 +24,25 @@ export default async function Dashboard() {
     if (user) await ensurePrimeTimeGames();
 
 
-    const [{ data: parlays, error }, { data: profiles }] =
-        await Promise.all([
+    const statuses = user ? ["upcoming", "open", "locked", "complete"] : ["open", "locked", "complete"];
+    const loadGames = (includeSchedule: boolean) => supabase
+        .from("parlays")
+        .select<string>(includeSchedule ? `schedule_hidden, schedule_notice, ${gameFields}` : gameFields)
+        .in("status", statuses)
+        .order("game_date", { ascending: true })
+        .overrideTypes<DashboardGame[], { merge: false }>();
 
-            supabase
-                .from("parlays")
-                .select<string>(user ? `schedule_hidden, schedule_notice, ${gameFields}` : gameFields)
-                .in("status", user ? ["upcoming", "open", "locked", "complete"] : ["open", "locked", "complete"])
-                .order("game_date", { ascending: true })
-                .overrideTypes<DashboardGame[], { merge: false }>(),
-
-
-            supabase
-                .from("profiles")
-                .select("id, display_name")
-                .order("display_name")
-
-        ]);
-
-
-    if (error) {
-        console.error("Error loading parlays:", error);
+    const [firstLoad, { data: profiles }] = await Promise.all([
+        loadGames(Boolean(user)),
+        supabase.from("profiles").select("id, display_name").order("display_name")
+    ]);
+    const games = user && isMissingNflScheduleColumn(firstLoad.error) ? await loadGames(false) : firstLoad;
+    if (games.error) {
+        console.error("Error loading parlays:", games.error);
+        return <main><p role="alert" className="text-red-300">Games could not be loaded. Please try again later.</p></main>;
     }
 
+    const parlays = games.data;
 
     const upcomingGames =
         parlays?.filter(
@@ -65,21 +62,19 @@ export default async function Dashboard() {
 
     if (!user) {
         return <main className="space-y-10">
-            {error ? <p role="alert" className="text-red-300">Games could not be loaded. Please try again later.</p> : <>
-                {[
-                    { title: "Current Games", games: currentGames, empty: "No current games." },
-                    { title: "Completed Games", games: completedGames ?? [], empty: "No completed games." }
-                ].map(section => <section key={section.title} className="space-y-4">
-                    <div className="flex items-center justify-between gap-4">
-                        <h2 className="text-2xl font-bold text-slate-100">{section.title}</h2>
-                        <span className="rounded-full bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-300">{section.games.length}</span>
-                    </div>
-                    {section.games.length ? <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 pr-4">
-                        {section.games.map(parlay => <GameCard key={parlay.id} parlay={parlay}
-                            profiles={profiles ?? []} currentUserId={null} />)}
-                    </div> : <p className="text-slate-400">{section.empty}</p>}
-                </section>)}
-            </>}
+            {[
+                { title: "Current Games", games: currentGames, empty: "No current games." },
+                { title: "Completed Games", games: completedGames, empty: "No completed games." }
+            ].map(section => <section key={section.title} className="space-y-4">
+                <div className="flex items-center justify-between gap-4">
+                    <h2 className="text-2xl font-bold text-slate-100">{section.title}</h2>
+                    <span className="rounded-full bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-300">{section.games.length}</span>
+                </div>
+                {section.games.length ? <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 pr-4">
+                    {section.games.map(parlay => <GameCard key={parlay.id} parlay={parlay}
+                        profiles={profiles ?? []} currentUserId={null} />)}
+                </div> : <p className="text-slate-400">{section.empty}</p>}
+            </section>)}
         </main>;
     }
 

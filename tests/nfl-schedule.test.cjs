@@ -192,3 +192,56 @@ test("participants can move a reviewed kickoff across dates and keep manual cont
     await updateGameStartTime(data);
     assert.deepEqual(writes, [{ game_date: "2027-01-02", starts_at: "2027-01-03T01:00:00.000Z", schedule_kickoff_override: true }]);
 });
+
+test("game actions and reminder reads work against a database without the schedule columns", async () => {
+    const { createClient } = require("@supabase/supabase-js");
+    const game = { id: "game", title: "JAX vs DAL", game_date: "2026-12-27", starts_at: "2026-12-28T01:20:00Z",
+        status: "upcoming", picks: [] };
+    const writes = [];
+    const db = createClient("https://example.test", "test-key", {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: { async fetch(input, options) {
+            const url = new URL(input);
+            const selection = url.searchParams.get("select") ?? "";
+            const body = options.body ? JSON.parse(options.body) : null;
+            if (body?.schedule_kickoff_override) {
+                return Response.json({ code: "PGRST204", message: "Could not find the 'schedule_kickoff_override' column" }, { status: 400 });
+            }
+            const missing = selection.match(/schedule_game_id|schedule_hidden/)?.[0] ??
+                (url.searchParams.has("schedule_hidden") ? "schedule_hidden" : null);
+            if (missing) return Response.json({ code: "42703", message: "column parlays." + missing + " does not exist" }, { status: 400 });
+            if (options.method === "GET") {
+                const accept = new Headers(options.headers).get("accept");
+                return Response.json(accept?.includes("vnd.pgrst.object") ? game : [game]);
+            }
+            writes.push({ method: options.method, table: url.pathname.split("/").at(-1), body });
+            return selection ? Response.json([{ id: game.id }]) : new Response(null, { status: 204 });
+        } }
+    });
+    db.auth.getUser = async () => ({ data: { user: { id: "participant" } } });
+    const mocks = {
+        "@/lib/supabase-server": { getSupabaseServerClient: async () => db },
+        "@/lib/supabase-admin": { getSupabaseAdminClient: () => db },
+        "next/cache": { revalidatePath() {} },
+        "server-only": {}
+    };
+    const { updateGameStartTime } = loadTs("app/actions/games.ts", mocks);
+    const { promoteGame, deleteGame } = loadTs("app/actions/parlays.ts", mocks);
+    const reminders = loadTs("lib/pick-reminder-store.ts", mocks).createReminderStore();
+    assert.deepEqual(await reminders.games(new Date("2026-12-27T12:00:00Z")), [game]);
+    assert.deepEqual(await reminders.currentGame(game.id), game);
+    const data = new FormData();
+    data.set("id", game.id);
+    data.set("gameTime", "20:30");
+    await updateGameStartTime(data);
+    await promoteGame(data);
+    await deleteGame(data);
+    assert.deepEqual(writes.slice(0, 2), [
+        { method: "PATCH", table: "parlays", body: { game_date: game.game_date, starts_at: "2026-12-28T01:30:00.000Z" } },
+        { method: "PATCH", table: "parlays", body: { status: "open" } }
+    ]);
+    assert.equal(writes[2].table, "dismissed_games");
+    assert.equal(writes[2].body.title, game.title);
+    assert.equal(writes[2].body.schedule_game_id, undefined);
+    assert.deepEqual(writes[3], { method: "DELETE", table: "parlays", body: null });
+});

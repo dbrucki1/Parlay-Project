@@ -3,6 +3,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { revalidatePath } from "next/cache";
+import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
 
 export async function deleteGame(formData: FormData) {
     const id = formData.get("id")?.toString();
@@ -12,11 +13,14 @@ export async function deleteGame(formData: FormData) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error("User not authenticated");
 
-    const { data: game, error: gameError } = await supabase
+    const loadGame = (includeSchedule: boolean) => supabase
         .from("parlays")
-        .select("title, game_date, schedule_game_id")
+        .select<string>(includeSchedule ? "title, game_date, schedule_game_id" : "title, game_date")
         .eq("id", id)
-        .single();
+        .single()
+        .overrideTypes<{ title: string | null; game_date: string; schedule_game_id?: string | null }, { merge: false }>();
+    const firstLoad = await loadGame(true);
+    const { data: game, error: gameError } = isMissingNflScheduleColumn(firstLoad.error) ? await loadGame(false) : firstLoad;
 
     if (gameError) throw gameError;
 
@@ -49,13 +53,14 @@ export async function promoteGame(formData: FormData) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error("User not authenticated");
 
-    const { error } = await supabase
+    const promote = () => supabase
         .from("parlays")
         .update({ status: "open" })
         .eq("id", id)
-        .eq("status", "upcoming")
-        .eq("schedule_hidden", false);
+        .eq("status", "upcoming");
 
+    const result = await promote().eq("schedule_hidden", false);
+    const { error } = isMissingNflScheduleColumn(result.error) ? await promote() : result;
     if (error) throw error;
     revalidatePath("/dashboard");
 }

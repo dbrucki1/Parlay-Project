@@ -1,4 +1,22 @@
+import type { Parlay } from "./types";
+
 export const GAME_TIME_ZONE = "America/New_York";
+
+type GameOrder = Pick<Parlay, "id" | "game_date" | "starts_at">;
+
+export function compareGamesNewestFirst(a: GameOrder, b: GameOrder) {
+    const dateOrder = b.game_date.localeCompare(a.game_date);
+    if (dateOrder !== 0) return dateOrder;
+
+    if (a.starts_at && b.starts_at) {
+        const kickoffOrder = Date.parse(b.starts_at) - Date.parse(a.starts_at);
+        if (kickoffOrder) return kickoffOrder;
+    } else if (a.starts_at || b.starts_at) {
+        return a.starts_at ? -1 : 1;
+    }
+
+    return b.id.localeCompare(a.id);
+}
 
 const easternParts = new Intl.DateTimeFormat("en-CA", {
     timeZone: GAME_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",

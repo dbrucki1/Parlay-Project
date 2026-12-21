@@ -97,26 +97,49 @@ test("guest stats render completed results and profit without a login", async ()
     assert.doesNotMatch(opponentSection, /Bet includes|>BAL</);
     assert.match(opponentSection, /<table aria-label="Win rate against team".*>PIT<.*100\.0%/);
 });
-test("recent form follows game date and ignores later pushes", async () => {
+test("recent form and streaks follow same-day kickoff times and ignore later pushes", async () => {
+    const completed = { ...game, status: "complete", starts_at: null };
+    const [pick] = game.picks;
     const results = [
-        { ...game, id: "newer-push", game_date: "2026-09-12", status: "complete", picks: [{ ...game.picks[0], result: "push" }] },
-        { ...game, id: "newer-loss", game_date: "2026-09-11", status: "complete", picks: [{ ...game.picks[0], result: "loss" }] },
-        { ...game, id: "old-win", game_date: "2025-12-01", status: "complete", picks: [{ ...game.picks[0], result: "win" }] }
+        { ...completed, id: "newer-push", game_date: "2026-12-21", picks: [{ ...pick, result: "push" }] },
+        { ...completed, id: "newer-loss", game_date: "2026-12-20", picks: [{ ...pick, result: "loss" }] },
+        {
+            ...completed, id: "z-early-loss", game_date: "2026-12-19",
+            starts_at: "2026-12-19T22:00:00Z", picks: [{ ...pick, result: "loss" }]
+        },
+        {
+            ...completed, id: "a-late-win", game_date: "2026-12-19",
+            starts_at: "2026-12-19T20:20:00-05:00", picks: [{ ...pick, result: "win" }]
+        },
+        { ...completed, id: "old-win", game_date: "2025-12-01", picks: [{ ...pick, result: "win" }] }
     ];
     const db = {
-        auth: { getUser: async () => ({ data: { user: null } }) }, from: table => ({
-        select() { return this; }, eq() { return this; }, order() { return this; },
-        then(resolve) { return Promise.resolve({ data: table === "parlays" ? results : profiles, error: null }).then(resolve); }
-    }) };
+        auth: { getUser: async () => ({ data: { user: null } }) },
+        from: table => ({
+            select(fields) {
+                if (table === "parlays") assert.match(fields, /\bstarts_at\b/);
+                return this;
+            },
+            eq() { return this; },
+            order() { return this; },
+            then(resolve) { return Promise.resolve({ data: table === "parlays" ? results : profiles, error: null }).then(resolve); }
+        })
+    };
     const Page = loadTs("app/stats/page.tsx", {
         "@/lib/supabase-server": { getSupabaseServerClient: async () => db },
         "@/components/StatsDashboard": { default: () => null }
     }).default;
     const element = await Page();
-    const allTime = element.props.datasets.find(dataset => dataset.value === "all");
-    assert.equal(allTime.groupStats.recentForm, "L1");
-    assert.equal(allTime.playerStats[0].recentForm, "L1");
-    assert.equal(element.props.datasets.find(dataset => dataset.value === "2025").groupStats.recentForm, "W1");
+    const datasets = element.props.datasets;
+    for (const period of ["all", "2026"]) {
+        const { groupStats, playerStats } = datasets.find(dataset => dataset.value === period);
+        for (const { recentForm, biggestWinStreak, biggestLossStreak } of [groupStats, playerStats[0]]) {
+            assert.equal(recentForm, "L1");
+            assert.equal(biggestWinStreak, 1);
+            assert.equal(biggestLossStreak, 1);
+        }
+    }
+    assert.equal(datasets.find(dataset => dataset.value === "2025").groupStats.recentForm, "W1");
 });
 test("direct mutation actions reject guests before accessing writable data", async () => {
     const db = { auth: { getUser: async () => ({ data: { user: null }, error: null }) }, from: blocked };

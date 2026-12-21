@@ -6,6 +6,7 @@ import { calculateParlayProfit } from "@/lib/profit";
 import { buildEntityWinRates } from "@/lib/entity-win-rates";
 import { buildBetTypeWinRates } from "@/lib/bet-type-win-rates";
 import { buildOpponentWinRates } from "@/lib/opponent-win-rates";
+import { compareGamesNewestFirst } from "@/lib/game-time";
 
 type ParlayOutcome = "win" | "loss" | "push";
 
@@ -58,6 +59,7 @@ export default async function StatsPage() {
                 id,
                     title,
                     game_date,
+                    starts_at,
                     status,
                     total_odds,
                     picks (
@@ -86,16 +88,14 @@ export default async function StatsPage() {
         (profiles ?? []).map(profile => [profile.id, profile.display_name])
     );
 
-    const parlayResults = (parlays ?? [])
+    const chronologicalParlays = (parlays ?? [])
         .filter(parlay => parlay.picks?.length)
         .map(parlay => ({
             ...parlay,
             outcome: getParlayOutcome(parlay.picks.map(pick => pick.result ?? null))
-        }));
+        }))
+        .sort((a, b) => compareGamesNewestFirst(b, a));
 
-    const chronologicalParlays = [...parlayResults].sort((a, b) =>
-        a.game_date.localeCompare(b.game_date) || a.id.localeCompare(b.id)
-    );
     function buildWinRateDataset(games: typeof chronologicalParlays): WinRateSeries[] {
         const cumulativeRecords = new Map<string, { wins: number; decisions: number }>();
         const series: WinRateSeries[] = (profiles ?? []).map(profile => ({

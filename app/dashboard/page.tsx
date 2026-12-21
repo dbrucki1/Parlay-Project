@@ -3,6 +3,7 @@ import GameCard from "@/components/GameCard";
 import CreateGameForm from "@/components/CreateGameForm";
 import { ensurePrimeTimeGames } from "@/app/actions/games";
 import UpcomingGameCard from "@/components/UpcomingGameCard";
+import { compareGamesNewestFirst } from "@/lib/game-time";
 
 export default async function Dashboard() {
     const supabase = await getSupabaseServerClient();
@@ -64,13 +65,7 @@ export default async function Dashboard() {
 
     const completedGames = parlays
         ?.filter(p => p.status === "complete")
-        .sort((a, b) => {
-            const dateOrder = b.game_date.localeCompare(a.game_date);
-            if (dateOrder !== 0) return dateOrder;
-            if (!a.starts_at) return b.starts_at ? 1 : 0;
-            if (!b.starts_at) return -1;
-            return Date.parse(b.starts_at) - Date.parse(a.starts_at);
-        }) ?? [];
+        .sort(compareGamesNewestFirst) ?? [];
 
     if (!user) {
         return <main className="space-y-10">

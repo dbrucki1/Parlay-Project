@@ -1,7 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { createReminderStore } from "@/lib/pick-reminder-store";
 import { runPickReminders } from "@/lib/pick-reminders";
+import { isCronAuthorized } from "@/lib/cron-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,9 +10,7 @@ export const maxDuration = 60;
 export async function GET(request: Request) {
     const secret = process.env.CRON_SECRET;
     if (!secret) return Response.json({ error: "Reminder cron is not configured." }, { status: 503 });
-    const expected = Buffer.from(`Bearer ${secret}`);
-    const supplied = Buffer.from(request.headers.get("authorization") ?? "");
-    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+    if (!isCronAuthorized(request, secret)) {
         return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
     const dryRun = new URL(request.url).searchParams.get("dryRun") === "true";

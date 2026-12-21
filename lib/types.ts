@@ -23,12 +23,13 @@ export interface Parlay {
     game_date: string;
     starts_at?: string | null;
     status: string;
-    created_by: string;
+    created_by: string | null;
     total_odds?: number | null;
     notes?: string | null;
     season?: number | null;
     week?: number | null;
     primetime_type?: "MNF" | "TNF" | "SNF" | "special";
+    schedule_notice?: string | null;
 
     picks: Pick[];
 }

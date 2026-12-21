@@ -94,6 +94,8 @@ export async function createGame(formData: FormData) {
 }
 
 export async function ensurePrimeTimeGames() {
+    if (process.env.NFL_SCHEDULE_SYNC_ENABLED !== undefined) return;
+
     const supabase = await getSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -207,9 +209,11 @@ export async function updateGameStartTime(formData: FormData) {
         .select("game_date, status").eq("id", id).single();
     if (error || !game) throw new Error("Game could not be loaded.");
     if (game.status === "complete") throw new Error("Completed games cannot be rescheduled.");
-    const startsAt = easternKickoffToIso(game.game_date, formData.get("gameTime")?.toString() ?? "");
+    const date = formData.get("gameDate")?.toString() ?? game.game_date;
+    const startsAt = easternKickoffToIso(date, formData.get("gameTime")?.toString() ?? "");
     const { data: updated, error: updateError } = await supabase.from("parlays")
-        .update({ starts_at: startsAt }).eq("id", id).neq("status", "complete")
+        .update({ game_date: date, starts_at: startsAt, schedule_kickoff_override: true })
+        .eq("id", id).neq("status", "complete")
         .eq("game_date", game.game_date).select("id");
     if (updateError || !updated?.length) throw new Error("Start time could not be saved. Refresh and try again.");
     revalidatePath("/dashboard");

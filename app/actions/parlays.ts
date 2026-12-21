@@ -14,7 +14,7 @@ export async function deleteGame(formData: FormData) {
 
     const { data: game, error: gameError } = await supabase
         .from("parlays")
-        .select("title, game_date")
+        .select("title, game_date, schedule_game_id")
         .eq("id", id)
         .single();
 
@@ -25,6 +25,7 @@ export async function deleteGame(formData: FormData) {
         .upsert({
             title: game.title,
             game_date: game.game_date,
+            ...(game.schedule_game_id ? { schedule_game_id: game.schedule_game_id } : {}),
             dismissed_by: user.id,
             dismissed_at: new Date().toISOString()
         });
@@ -52,7 +53,8 @@ export async function promoteGame(formData: FormData) {
         .from("parlays")
         .update({ status: "open" })
         .eq("id", id)
-        .eq("status", "upcoming");
+        .eq("status", "upcoming")
+        .eq("schedule_hidden", false);
 
     if (error) throw error;
     revalidatePath("/dashboard");

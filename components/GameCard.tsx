@@ -101,6 +101,7 @@ export default function GameCard({
                     {parlay.game_date}
                 </p>
                 <GameStartTime parlay={parlay} readOnly={!currentUserId} />
+                {currentUserId && parlay.schedule_notice && <p className="mt-2 text-sm text-amber-300">{parlay.schedule_notice}</p>}
 
                 <p className="mt-1 min-h-4 text-xs font-semibold uppercase tracking-wider text-blue-300">
                     {parlay.notes ?? ""}

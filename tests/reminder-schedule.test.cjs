@@ -42,6 +42,7 @@ test("missing times and closed games are skipped; missing or unlocked picks qual
     for (const status of ["locked", "complete"]) assert.deepEqual(due({ ...game(), status }, "2026-09-07T12:00:00Z"), []);
     assert.deepEqual(due({ ...game(), starts_at: null }, "2026-09-07T12:00:00Z"), []);
     assert.deepEqual(due({ ...game(), status: "upcoming" }, "2026-09-07T12:00:00Z"), ["morning"]);
+    assert.deepEqual(due({ ...game(), status: "upcoming", schedule_hidden: true }, "2026-09-07T12:00:00Z"), []);
     assert.equal(needsPickReminder(game(), "u1"), true);
     assert.equal(needsPickReminder({ ...game(), picks: [{ user_id: "u1", is_locked: false }] }, "u1"), true);
     assert.equal(needsPickReminder({ ...game(), picks: [{ user_id: "u1", is_locked: true }] }, "u1"), false);

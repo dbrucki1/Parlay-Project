@@ -27,6 +27,10 @@ export default function GameStartTime({ parlay, readOnly = false }: { parlay: Pa
     return <div className="mt-2 text-sm text-slate-300">
         {editing && !readOnly ? <form onSubmit={save} className="space-y-2">
             <input type="hidden" name="id" value={parlay.id} />
+            <label htmlFor={`date-${parlay.id}`} className="block font-semibold">Game date (Eastern)</label>
+            <input id={`date-${parlay.id}`} name="gameDate" type="date" required disabled={saving}
+                defaultValue={parlay.game_date}
+                className="w-full rounded-md border border-slate-600 bg-slate-950 px-3 py-2 text-slate-100" />
             <label htmlFor={`start-${parlay.id}`} className="block font-semibold">Start time (Eastern)</label>
             <input id={`start-${parlay.id}`} name="gameTime" type="time" required disabled={saving}
                 defaultValue={parlay.starts_at ? easternDateTime(parlay.starts_at).time : ""}

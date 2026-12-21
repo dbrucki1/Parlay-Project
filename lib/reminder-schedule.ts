@@ -7,12 +7,13 @@ export type ReminderGame = {
     game_date: string;
     starts_at: string | null;
     status: string;
+    schedule_hidden?: boolean;
     picks: Array<{ user_id: string; is_locked: boolean | null }>;
 };
 export const REMINDER_WINDOW_MS = 15 * 60_000;
 
 export function dueReminders(game: ReminderGame, now: Date): Array<{ kind: ReminderKind; dueAt: string }> {
-    if (!game.starts_at || !["upcoming", "open"].includes(game.status)) return [];
+    if (game.schedule_hidden || !game.starts_at || !["upcoming", "open"].includes(game.status)) return [];
     const kickoff = new Date(game.starts_at).getTime();
     if (!Number.isFinite(kickoff) || kickoff <= now.getTime()) return [];
     const date = easternDateTime(game.starts_at).date;

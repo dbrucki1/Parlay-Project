@@ -33,11 +33,13 @@ test("guest game cards show unlocked picks and kickoff without mutation controls
 });
 test("participant game cards retain editing and pick controls", () => {
     const Card = loadTs("components/GameCard.tsx", uiMocks).default;
-    const html = renderToStaticMarkup(React.createElement(Card, { parlay: game, profiles, currentUserId: "player" }));
+    const parlay = { ...game, schedule_notice: "NFL kickoff is 2026-09-07 at 7:00 PM EDT." };
+    const html = renderToStaticMarkup(React.createElement(Card, { parlay, profiles, currentUserId: "player" }));
     assert.match(html, /<button/);
     assert.match(html, /Delete BAL vs PIT/);
     assert.match(html, /Edit start time/);
     assert.match(html, /Lock My Pick/);
+    assert.match(html, /NFL kickoff is 2026-09-07 at 7:00 PM EDT/);
 });
 test("guest dashboard shows current and completed games without mutation controls", async () => {
     let statuses;
@@ -54,10 +56,16 @@ test("guest dashboard shows current and completed games without mutation control
     const db = {
         auth: { getUser: async () => ({ data: { user: null } }) },
         from: table => ({
-            select() { return this; },
+            select(fields) {
+                assert.doesNotMatch(fields, /schedule_hidden|schedule_notice/);
+                return this;
+            },
             in(column, values) { assert.equal(column, "status"); statuses = values; return this; },
             order() {
-                return Promise.resolve({ data: table === "parlays" ? [older, game, unknown, earlier, later] : profiles, error: null });
+                return table === "parlays" ? this : Promise.resolve({ data: profiles, error: null });
+            },
+            overrideTypes() {
+                return Promise.resolve({ data: [older, game, unknown, earlier, later], error: null });
             }
         })
     };

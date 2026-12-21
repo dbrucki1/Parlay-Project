@@ -4,6 +4,15 @@ import CreateGameForm from "@/components/CreateGameForm";
 import { ensurePrimeTimeGames } from "@/app/actions/games";
 import UpcomingGameCard from "@/components/UpcomingGameCard";
 import { compareGamesNewestFirst } from "@/lib/game-time";
+import type { Parlay } from "@/lib/types";
+
+type DashboardGame = Parlay & { schedule_hidden?: boolean };
+
+const gameFields = `
+    id, title, game_date, starts_at, status, created_by,
+    total_odds, notes, season, week, primetime_type,
+    picks (id, user_id, selection, player_name, bet_type, team_name, odds, is_locked, result)
+`;
 
 export default async function Dashboard() {
     const supabase = await getSupabaseServerClient();
@@ -19,23 +28,10 @@ export default async function Dashboard() {
 
             supabase
                 .from("parlays")
-                .select(`
-                    id, title, game_date, starts_at, status, created_by,
-                    total_odds, notes, season, week, primetime_type,
-                    picks (
-                        id,
-                        user_id,
-                        selection,
-                        player_name,
-                        bet_type,
-                        team_name,
-                        odds,
-                        is_locked,
-                        result
-                    )
-                `)
+                .select<string>(user ? `schedule_hidden, schedule_notice, ${gameFields}` : gameFields)
                 .in("status", user ? ["upcoming", "open", "locked", "complete"] : ["open", "locked", "complete"])
-                .order("game_date", { ascending: true }),
+                .order("game_date", { ascending: true })
+                .overrideTypes<DashboardGame[], { merge: false }>(),
 
 
             supabase
@@ -53,7 +49,7 @@ export default async function Dashboard() {
 
     const upcomingGames =
         parlays?.filter(
-            p => p.status === "upcoming"
+            p => p.status === "upcoming" && !p.schedule_hidden
         ) ?? [];
 
 

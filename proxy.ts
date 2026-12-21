@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 const PROTECTED_ROUTES = ["/picks/new", "/parlays/new"];
 
 export async function proxy(request: NextRequest) {
-    // The cron endpoint authenticates its own bearer secret, without browser sessions.
-    if (request.nextUrl.pathname === "/api/cron/pick-reminders") return NextResponse.next();
+    // Scheduled jobs authenticate with their own bearer secret.
+    if (["/api/cron/pick-reminders", "/api/cron/nfl-schedule"].includes(request.nextUrl.pathname)) return NextResponse.next();
 
     let supabaseResponse = NextResponse.next({ request });
 

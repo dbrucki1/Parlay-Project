@@ -4,14 +4,14 @@ import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import type { ReminderStore, ReminderClaim } from "./pick-reminders";
 import type { ReminderGame } from "./reminder-schedule";
 
-const gameFields = "id, title, game_date, starts_at, status, picks(user_id, is_locked)";
+const gameFields = "id, title, game_date, starts_at, status, schedule_hidden, picks(user_id, is_locked)";
 
 export function createReminderStore(): ReminderStore {
     const db = getSupabaseAdminClient();
     return {
         async games(now) {
             const { data, error } = await db.from("parlays").select(gameFields)
-                .in("status", ["upcoming", "open"]).gt("starts_at", now.toISOString())
+                .in("status", ["upcoming", "open"]).eq("schedule_hidden", false).gt("starts_at", now.toISOString())
                 .lte("starts_at", new Date(now.getTime() + 26 * 60 * 60_000).toISOString())
                 .order("starts_at");
             if (error) throw error;

@@ -41,14 +41,24 @@ test("participant game cards retain editing and pick controls", () => {
 });
 test("guest dashboard shows current and completed games without mutation controls", async () => {
     let statuses;
-    const older = { ...game, id: "older", title: "Older matchup", status: "complete", game_date: "2026-09-01" };
-    const newer = { ...game, id: "newer", title: "Newer matchup", status: "complete", game_date: "2026-09-05" };
+    const earlier = {
+        ...game, id: "earlier", title: "Earlier kickoff", status: "complete",
+        game_date: "2026-12-19", starts_at: "2026-12-19T22:00:00Z"
+    };
+    const later = { ...earlier, id: "later", title: "Later kickoff", starts_at: "2026-12-19T20:20:00-05:00" };
+    const unknown = { ...earlier, id: "unknown", title: "Unknown kickoff", starts_at: null };
+    const older = {
+        ...earlier, id: "older", title: "Older matchup",
+        game_date: "2026-12-18", starts_at: "2026-12-19T01:15:00Z"
+    };
     const db = {
         auth: { getUser: async () => ({ data: { user: null } }) },
         from: table => ({
             select() { return this; },
             in(column, values) { assert.equal(column, "status"); statuses = values; return this; },
-            order() { return Promise.resolve({ data: table === "parlays" ? [older, game, newer] : profiles, error: null }); }
+            order() {
+                return Promise.resolve({ data: table === "parlays" ? [older, game, unknown, earlier, later] : profiles, error: null });
+            }
         })
     };
     const Page = loadTs("app/dashboard/page.tsx", {
@@ -57,7 +67,7 @@ test("guest dashboard shows current and completed games without mutation control
     const html = renderToStaticMarkup(await Page());
     assert.deepEqual(statuses, ["open", "locked", "complete"]);
     assert.match(html, /Completed Games/);
-    assert.ok(html.indexOf("Newer matchup") < html.indexOf("Older matchup"));
+    assert.match(html, /Later kickoff.*Earlier kickoff.*Unknown kickoff.*Older matchup/s);
     assert.match(html, /Over 200 passing yards/);
     assert.doesNotMatch(html, /Upcoming Games|<form|<button/);
 });

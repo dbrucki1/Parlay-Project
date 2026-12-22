@@ -6,7 +6,8 @@ import { usePathname } from "next/navigation";
 const tabs = [
     { href: "/dashboard", label: "Games" },
     { href: "/stats", label: "Stats" },
-    { href: "/bad-beats", label: "Bad Beats" }
+    { href: "/bad-beats", label: "Bad Beats", signedInOnly: true },
+    { href: "/app-requests", label: "App Requests", signedInOnly: true }
 ];
 
 export default function DashboardTabs({ isGuest = false }: { isGuest?: boolean }) {
@@ -15,7 +16,7 @@ export default function DashboardTabs({ isGuest = false }: { isGuest?: boolean }
     return (
         <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-1">
             {isGuest && <span className="px-2 text-xs font-semibold text-slate-400">Guest</span>}
-            {tabs.filter(tab => !isGuest || tab.href !== "/bad-beats").map((tab) => {
+            {tabs.filter(tab => !isGuest || !tab.signedInOnly).map((tab) => {
                 const isActive = pathname === tab.href;
 
                 return (

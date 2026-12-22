@@ -7,6 +7,9 @@ import type { EntityWinRates } from "@/lib/entity-win-rates";
 import EntityWinRateChart from "./EntityWinRateChart";
 import BetTypeWinRateChart from "./BetTypeWinRateChart";
 import type { BetTypeWinRates } from "@/lib/bet-type-win-rates";
+import { formatPercentagePointDelta } from "@/lib/odds";
+
+const MIN_BEAT_THE_ODDS_PICKS = 10;
 
 export type StatsDataset = {
     value: string;
@@ -33,7 +36,8 @@ export type StatsDataset = {
     playerStats: Array<{
         id: string; name: string; wins: number; losses: number; pushes: number; parlayKillers: number;
         total: number; winRate: string; recentForm: string; biggestWinStreak: number; biggestLossStreak: number;
-        averageOdds: string; averageWinningOdds: string; impliedProbability: string; edge: string;
+        averageOdds: string; averageWinningOdds: string; impliedProbability: string;
+        edgePercentagePoints: number | null; validDecisionOddsCount: number;
     }>;
     chartSeries: WinRateSeries[];
     dates: string[];
@@ -46,6 +50,14 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
     const [period, setPeriod] = useState("all");
     const stats = datasets.find(dataset => dataset.value === period) ?? datasets[0];
     const users = stats.playerStats.map(player => ({ id: player.id, name: player.name }));
+    const winRates = new Map(stats.playerStats.filter(player => player.wins + player.losses > 0)
+        .map(player => [player.id, player.wins / (player.wins + player.losses)]));
+    const highestWinRate = Math.max(...winRates.values());
+    const lowestWinRate = Math.min(...winRates.values());
+    const mostParlayKillers = Math.max(0, ...stats.playerStats.map(player => player.parlayKillers));
+    const bestEdge = Math.max(0, ...stats.playerStats
+        .filter(player => player.validDecisionOddsCount >= MIN_BEAT_THE_ODDS_PICKS)
+        .map(player => player.edgePercentagePoints ?? 0));
     const recordHeadings = ["Player", "Picks", "Wins", "Losses", "Pushes", "Parlay killers", "Win rate", "Recent form", "Best W streak", "Worst L streak"];
     const oddsHeadings = ["Player", "Average odds", "Average winning odds", "Implied win probability", "Performance vs. expected"];
 
@@ -126,10 +138,21 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
                 <div className="overflow-x-auto"><table className="w-full min-w-[50rem] text-left text-sm">
                     <thead className="bg-slate-800 text-xs uppercase tracking-wide text-slate-400"><tr>{recordHeadings.map(label => <th key={label} className="whitespace-nowrap px-5 py-3 font-semibold">{label}</th>)}</tr></thead>
                     <tbody className="divide-y divide-slate-800 text-slate-300">{stats.playerStats.map(player => <tr key={player.id}>
-                        <td className="px-5 py-4 font-semibold text-slate-100">{player.name}</td><td className="px-5 py-4">{player.total}</td>
+                        <td className="px-5 py-4 font-semibold text-slate-100">
+                            {player.name}
+                            {winRates.get(player.id) === highestWinRate && <StatsEmoji label="Highest win rate">👑</StatsEmoji>}
+                            {lowestWinRate < highestWinRate && winRates.get(player.id) === lowestWinRate && <StatsEmoji label="Lowest win rate">💩</StatsEmoji>}
+                        </td>
+                        <td className="px-5 py-4">{player.total}</td>
                         <td className="px-5 py-4 text-emerald-300">{player.wins}</td><td className="px-5 py-4 text-red-300">{player.losses}</td>
-                        <td className="px-5 py-4 text-amber-300">{player.pushes}</td><td className="px-5 py-4 text-red-300">{player.parlayKillers}</td><td className="px-5 py-4">{player.winRate}</td>
-                        <td className="px-5 py-4 font-semibold">{player.recentForm}</td><td className="px-5 py-4 text-emerald-300">{player.biggestWinStreak}</td><td className="px-5 py-4 text-red-300">{player.biggestLossStreak}</td>
+                        <td className="px-5 py-4 text-amber-300">{player.pushes}</td>
+                        <td className="px-5 py-4 text-red-300">
+                            {player.parlayKillers}
+                            {mostParlayKillers > 0 && player.parlayKillers === mostParlayKillers && <StatsEmoji label="Most parlay killers">😈</StatsEmoji>}
+                        </td>
+                        <td className="px-5 py-4">{player.winRate}</td>
+                        <td className="px-5 py-4 font-semibold"><RecentForm form={player.recentForm} /></td>
+                        <td className="px-5 py-4 text-emerald-300">{player.biggestWinStreak}</td><td className="px-5 py-4 text-red-300">{player.biggestLossStreak}</td>
                     </tr>)}</tbody>
                 </table></div>}
         </section>
@@ -142,7 +165,11 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
                     <tbody className="divide-y divide-slate-800 text-slate-300">{stats.playerStats.map(player => <tr key={player.id}>
                         <td className="px-5 py-4 font-semibold text-slate-100">{player.name}</td><td className="px-5 py-4">{player.averageOdds}</td>
                         <td className="px-5 py-4 text-emerald-300">{player.averageWinningOdds}</td><td className="px-5 py-4">{player.impliedProbability}</td>
-                        <td className="px-5 py-4 font-semibold text-blue-300">{player.edge}</td>
+                        <td className="px-5 py-4 font-semibold text-blue-300">
+                            {player.edgePercentagePoints === null ? "—" : formatPercentagePointDelta(player.edgePercentagePoints)}
+                            {bestEdge > 0 && player.edgePercentagePoints === bestEdge && player.validDecisionOddsCount >= MIN_BEAT_THE_ODDS_PICKS &&
+                                <StatsEmoji label="Beat the Odds">🐐</StatsEmoji>}
+                        </td>
                     </tr>)}</tbody>
                 </table></div>}
         </section>
@@ -157,6 +184,21 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
     </main>;
 }
 
+function StatsEmoji({ label, children }: { label: string; children: string }) {
+    return <> <span role="img" aria-label={label} title={label}>{children}</span></>;
+}
+
+function RecentForm({ form }: { form: string }) {
+    const streak = /^([WL])(\d+)$/.exec(form);
+    if (!streak) return form;
+    const length = Number(streak[2]);
+    const emojiCount = Math.floor(length / 3);
+    if (emojiCount === 0) return form;
+    const winning = streak[1] === "W";
+    return <>{form}<StatsEmoji label={`${length} consecutive ${winning ? "wins" : "losses"}`}>
+        {(winning ? "🔥" : "🚽").repeat(emojiCount)}
+    </StatsEmoji></>;
+}
 
 function ProfitMetric({ label, value }: { label: string; value: number | null }) {
     const rounded = value === null ? null : Number(value.toFixed(2));

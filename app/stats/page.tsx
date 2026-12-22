@@ -1,7 +1,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase-server";
 import { WinRateSeries } from "@/components/WinRateChart";
 import StatsDashboard, { StatsDataset } from "@/components/StatsDashboard";
-import { americanOddsToProbability, formatAverageAmericanOdds } from "@/lib/odds";
+import { americanOddsToProbability, formatAverageAmericanOdds, formatPercentagePointDelta } from "@/lib/odds";
 import { calculateParlayProfit } from "@/lib/profit";
 import { buildEntityWinRates } from "@/lib/entity-win-rates";
 import { buildBetTypeWinRates } from "@/lib/bet-type-win-rates";
@@ -139,7 +139,6 @@ export default async function StatsPage() {
             winningProbabilityTotal: number;
             validWinningOddsCount: number;
             impliedProbabilityTotal: number;
-            validDecisionOddsCount: number;
             winsWithValidOdds: number;
             currentResult: "W" | "L" | "P" | null;
             currentStreak: number;
@@ -151,7 +150,7 @@ export default async function StatsPage() {
                     id: pick.user_id, name: profileNames.get(pick.user_id) ?? "Unknown player",
                     wins: 0, losses: 0, pushes: 0, parlayKillers: 0, total: 0, winRate: "0.00%",
                     recentForm: "—", biggestWinStreak: 0, biggestLossStreak: 0,
-                    averageOdds: "—", averageWinningOdds: "—", impliedProbability: "—", edge: "—",
+                    averageOdds: "—", averageWinningOdds: "—", impliedProbability: "—", edgePercentagePoints: null,
                     winningProbabilityTotal: 0, validWinningOddsCount: 0,
                     impliedProbabilityTotal: 0, validDecisionOddsCount: 0, winsWithValidOdds: 0,
                     currentResult: null, currentStreak: 0
@@ -204,9 +203,9 @@ export default async function StatsPage() {
                 const actualProbabilityForPricedPicks = current.validDecisionOddsCount
                     ? current.winsWithValidOdds / current.validDecisionOddsCount
                     : 0;
-                current.edge = current.validDecisionOddsCount
-                    ? formatPercentagePointDelta(actualProbabilityForPricedPicks - averageImpliedProbability)
-                    : "—";
+                current.edgePercentagePoints = current.validDecisionOddsCount
+                    ? Number(((actualProbabilityForPricedPicks - averageImpliedProbability) * 100).toFixed(2))
+                    : null;
                 stats.set(pick.user_id, current);
             }
         }
@@ -264,7 +263,7 @@ export default async function StatsPage() {
                 ? formatPercent(groupAverageImpliedProbability)
                 : "—",
             edge: groupTotals.validDecisionOddsCount
-                ? formatPercentagePointDelta(groupActualProbability - groupAverageImpliedProbability)
+                ? formatPercentagePointDelta((groupActualProbability - groupAverageImpliedProbability) * 100)
                 : "—"
         };
         const periodWins = games.filter(parlay => parlay.outcome === "win").length;
@@ -295,10 +294,4 @@ export default async function StatsPage() {
 
 function formatPercent(value: number) {
     return `${(value * 100).toFixed(2)}%`;
-}
-
-function formatPercentagePointDelta(value: number) {
-    const percentagePoints = value * 100;
-    if (Math.abs(percentagePoints) < 0.005) return "Even with expected";
-    return `${Math.abs(percentagePoints).toFixed(2)} points ${percentagePoints > 0 ? "above" : "below"}`;
 }

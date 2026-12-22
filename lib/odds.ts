@@ -31,3 +31,8 @@ export function formatAverageAmericanOdds(probabilityTotal: number, count: numbe
         : Math.round(americanOdds);
     return `${rounded > 0 ? "+" : ""}${rounded}`;
 }
+
+export function formatPercentagePointDelta(percentagePoints: number) {
+    if (Math.abs(percentagePoints) < 0.005) return "Even with expected";
+    return `${Math.abs(percentagePoints).toFixed(2)} points ${percentagePoints > 0 ? "above" : "below"}`;
+}

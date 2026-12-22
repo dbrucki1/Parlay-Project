@@ -137,7 +137,7 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
             {!stats.playerStats.length ? <p className="px-5 py-10 text-center text-slate-500">No completed parlays for this period.</p> :
                 <div className="overflow-x-auto"><table className="w-full min-w-[50rem] text-left text-sm">
                     <thead className="bg-slate-800 text-xs uppercase tracking-wide text-slate-400"><tr>{recordHeadings.map(label => <th key={label} className="whitespace-nowrap px-5 py-3 font-semibold">{label}</th>)}</tr></thead>
-                    <tbody className="divide-y divide-slate-800 text-slate-300">{stats.playerStats.map(player => <tr key={player.id}>
+                    <tbody className="divide-y divide-slate-800 whitespace-nowrap text-slate-300">{stats.playerStats.map(player => <tr key={player.id}>
                         <td className="px-5 py-4 font-semibold text-slate-100">
                             {player.name}
                             {winRates.get(player.id) === highestWinRate && <StatsEmoji label="Highest win rate">👑</StatsEmoji>}

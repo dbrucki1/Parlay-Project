@@ -17,3 +17,15 @@ Future schedule-managed games with no picks can be moved or hidden when flexed o
 To pause automatic changes, set `NFL_SCHEDULE_SYNC_ENABLED=false` and redeploy. This keeps previews available and pauses the bundled seeder too. The scheduled job can also be removed with `select cron.unschedule('nfl-schedule-every-two-hours');`.
 
 The [nflverse schedule documentation](https://nflreadr.nflverse.com/reference/load_schedules.html) and its [published schedule status](https://status.nflverse.com/#releases) describe the feed and its updates.
+
+## Open the week's games for picks
+
+The promotion job runs at noon Eastern every day. The first run on Tuesday opens visible Upcoming Games scheduled through Monday night. Daily runs open any new games added to that slate before kickoff. A game with no kickoff time can open on a day before its game date. **Move to current** is also available to open a game early. An imported game opened by the job has no participant creator, and each participant can enter their own picks.
+
+Apply the [promotion migration](../supabase/migrations/20261223000100_add_current_week_game_promotion.sql) in Supabase. Run this query to preview the games eligible for promotion at the time of the query.
+
+```sql
+select * from public.promote_current_week_games();
+```
+
+Run the [promotion cron setup](../supabase/setup-current-week-game-promotion-cron.sql) in the SQL Editor to activate the job. Check `promote-current-nfl-games-daily` in Supabase Cron. On a UTC scheduler, the job checks both possible noon Eastern hours and promotes games only at local noon. To pause it, disable the job in Supabase Cron.

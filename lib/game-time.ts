@@ -5,17 +5,25 @@ export const GAME_TIME_ZONE = "America/New_York";
 type GameOrder = Pick<Parlay, "id" | "game_date" | "starts_at">;
 
 export function compareGamesNewestFirst(a: GameOrder, b: GameOrder) {
-    const dateOrder = b.game_date.localeCompare(a.game_date);
-    if (dateOrder !== 0) return dateOrder;
+    return compareGameOrder(a, b, -1);
+}
+
+export function compareGamesEarliestFirst(a: GameOrder, b: GameOrder) {
+    return compareGameOrder(a, b, 1);
+}
+
+function compareGameOrder(a: GameOrder, b: GameOrder, direction: 1 | -1) {
+    const dateOrder = a.game_date.localeCompare(b.game_date);
+    if (dateOrder !== 0) return direction * dateOrder;
 
     if (a.starts_at && b.starts_at) {
-        const kickoffOrder = Date.parse(b.starts_at) - Date.parse(a.starts_at);
-        if (kickoffOrder) return kickoffOrder;
+        const kickoffOrder = Date.parse(a.starts_at) - Date.parse(b.starts_at);
+        if (kickoffOrder) return direction * kickoffOrder;
     } else if (a.starts_at || b.starts_at) {
         return a.starts_at ? -1 : 1;
     }
 
-    return b.id.localeCompare(a.id);
+    return direction * a.id.localeCompare(b.id);
 }
 
 const easternParts = new Intl.DateTimeFormat("en-CA", {

@@ -3,7 +3,7 @@ import GameCard from "@/components/GameCard";
 import CreateGameForm from "@/components/CreateGameForm";
 import { ensurePrimeTimeGames } from "@/app/actions/games";
 import UpcomingGameCard from "@/components/UpcomingGameCard";
-import { compareGamesNewestFirst } from "@/lib/game-time";
+import { compareGamesEarliestFirst, compareGamesNewestFirst } from "@/lib/game-time";
 import { getBadBeatPickId, isBadBeatsTableMissing } from "@/lib/bad-beats";
 import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
 import type { Parlay } from "@/lib/types";
@@ -51,10 +51,9 @@ export default async function Dashboard() {
         ) ?? [];
 
 
-    const currentGames =
-        parlays?.filter(
-            p => p.status === "open" || p.status === "locked"
-        ) ?? [];
+    const currentGames = parlays
+        ?.filter(p => p.status === "open" || p.status === "locked")
+        .sort(compareGamesEarliestFirst) ?? [];
 
 
     const completedGames = parlays

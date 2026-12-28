@@ -7,6 +7,8 @@ import type { EntityWinRates } from "@/lib/entity-win-rates";
 import EntityWinRateChart from "./EntityWinRateChart";
 import BetTypeWinRateChart from "./BetTypeWinRateChart";
 import type { BetTypeWinRates } from "@/lib/bet-type-win-rates";
+import PickPositionWinRateTable from "./PickPositionWinRateTable";
+import type { PickPositionWinRates } from "@/lib/pick-position-win-rates";
 import { formatPercentagePointDelta } from "@/lib/odds";
 
 const MIN_BEAT_THE_ODDS_PICKS = 10;
@@ -43,6 +45,7 @@ export type StatsDataset = {
     dates: string[];
     entityWinRates: EntityWinRates;
     betTypeWinRates: BetTypeWinRates;
+    pickPositionWinRates?: PickPositionWinRates | null;
     opponentWinRates: EntityWinRates["team"];
 };
 
@@ -156,6 +159,8 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
                     </tr>)}</tbody>
                 </table></div>}
         </section>
+
+        {stats.pickPositionWinRates !== undefined && <PickPositionWinRateTable data={stats.pickPositionWinRates} />}
 
         <section className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-sm">
             <div className="border-b border-slate-700 px-5 py-4"><h2 className="text-lg font-bold text-slate-100">Odds performance</h2></div>

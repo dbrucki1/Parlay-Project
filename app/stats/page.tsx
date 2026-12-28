@@ -6,6 +6,7 @@ import { calculateParlayProfit } from "@/lib/profit";
 import { buildEntityWinRates } from "@/lib/entity-win-rates";
 import { buildBetTypeWinRates } from "@/lib/bet-type-win-rates";
 import { buildOpponentWinRates } from "@/lib/opponent-win-rates";
+import { buildPickPositionWinRates } from "@/lib/pick-position-win-rates";
 import { compareGamesNewestFirst } from "@/lib/game-time";
 
 type ParlayOutcome = "win" | "loss" | "push";
@@ -52,7 +53,7 @@ function getStreakStats(outcomes: ParlayOutcome[]) {
 export default async function StatsPage() {
     const supabase = await getSupabaseServerClient();
 
-    const [{ data: parlays, error }, { data: profiles }] = await Promise.all([
+    const [{ data: parlays, error }, { data: profiles }, { data: positions, error: positionsError }] = await Promise.all([
         supabase
             .from("parlays")
             .select(`
@@ -77,11 +78,15 @@ export default async function StatsPage() {
             .order("game_date", { ascending: false }),
         supabase
             .from("profiles")
-            .select("id, display_name")
+            .select("id, display_name"),
+        supabase.rpc("get_completed_pick_positions")
     ]);
 
     if (error) {
         console.error("Error loading stats:", error);
+    }
+    if (positionsError && positionsError.code !== "PGRST202") {
+        console.error("Error loading pick positions:", positionsError);
     }
 
     const profileNames = new Map(
@@ -268,13 +273,17 @@ export default async function StatsPage() {
         };
         const periodWins = games.filter(parlay => parlay.outcome === "win").length;
         const periodLosses = games.filter(parlay => parlay.outcome === "loss").length;
+        const picks = games.flatMap(parlay => parlay.picks);
         return {
             profit: calculateParlayProfit(games),
             value, label, completedParlays: games.length, wins: periodWins, losses: periodLosses,
             winRate: formatWinRate(periodWins, periodWins + periodLosses), groupStats, playerStats: records,
             chartSeries: buildWinRateDataset(games), dates: games.map(parlay => parlay.game_date),
-            entityWinRates: buildEntityWinRates(games.flatMap(parlay => parlay.picks)),
-            betTypeWinRates: buildBetTypeWinRates(games.flatMap(parlay => parlay.picks)),
+            entityWinRates: buildEntityWinRates(picks),
+            betTypeWinRates: buildBetTypeWinRates(picks),
+            pickPositionWinRates: value === "all" || Number(value) >= 2026
+                ? (positionsError ? null : buildPickPositionWinRates(picks, profileNames, positions ?? {}))
+                : undefined,
             opponentWinRates: buildOpponentWinRates(games)
         };
     }

@@ -158,6 +158,10 @@ test("guest stats render completed results and profit without a login", async ()
     ] };
     const db = {
         auth: { getUser: async () => ({ data: { user: null } }) },
+        rpc: async name => {
+            assert.equal(name, "get_completed_pick_positions");
+            return { data: null, error: { code: "PGRST202" } };
+        },
         from: table => ({
             select() { return this; },
             eq(column, value) { assert.equal(column, "status"); assert.equal(value, "complete"); return this; },
@@ -170,6 +174,7 @@ test("guest stats render completed results and profit without a login", async ()
     assert.match(html, /Profit/);
     assert.doesNotMatch(html, /Download CSV/);
     assert.match(html, /\+6.00 units/);
+    assert.match(html, /Pick position stats are currently unavailable/);
     assert.match(html, /Player One/);
     const opponentSection = html.slice(html.indexOf(">Win rate against team</h2>"));
     assert.ok(html.indexOf(">Win rate by bet type</h2>") < html.indexOf(">Win rate against team</h2>"));
@@ -196,6 +201,7 @@ test("recent form and streaks follow same-day kickoff times and ignore later pus
     ];
     const db = {
         auth: { getUser: async () => ({ data: { user: null } }) },
+        rpc: async () => ({ data: {}, error: null }),
         from: table => ({
             select(fields) {
                 if (table === "parlays") assert.match(fields, /\bstarts_at\b/);

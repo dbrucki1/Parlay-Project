@@ -1,6 +1,16 @@
 import { easternDateTime, easternKickoffToIso } from "./game-time";
 
 export type ReminderKind = "morning" | "kickoff";
+type ReminderPick = {
+    user_id: string;
+    is_locked: boolean | null;
+    selection: string;
+    odds: number;
+    player_name: string | null;
+    team_name: string | null;
+    bet_type: string | null;
+    profiles: { display_name: string } | null;
+};
 export type ReminderGame = {
     id: string;
     title: string;
@@ -8,7 +18,7 @@ export type ReminderGame = {
     starts_at: string | null;
     status: string;
     schedule_hidden?: boolean;
-    picks: Array<{ user_id: string; is_locked: boolean | null }>;
+    picks: ReminderPick[];
 };
 export const REMINDER_WINDOW_MS = 15 * 60_000;
 

@@ -2,6 +2,10 @@ export function isValidAmericanOdds(odds: number) {
     return Number.isSafeInteger(odds) && (odds <= -100 || odds >= 100);
 }
 
+export function formatAmericanOdds(odds: number) {
+    return `${odds > 0 ? "+" : ""}${odds}`;
+}
+
 export function americanOddsToDecimal(odds: number) {
     if (!isValidAmericanOdds(odds)) return null;
     return odds > 0 ? 1 + odds / 100 : 1 + 100 / -odds;

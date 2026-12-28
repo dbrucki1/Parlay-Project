@@ -5,7 +5,10 @@ import type { ReminderStore, ReminderClaim } from "./pick-reminders";
 import type { ReminderGame } from "./reminder-schedule";
 import { isMissingNflScheduleColumn } from "./nfl-schedule-schema";
 
-const gameFields = "id, title, game_date, starts_at, status, picks(user_id, is_locked)";
+const gameFields = `
+    id, title, game_date, starts_at, status,
+    picks(user_id, is_locked, selection, odds, player_name, team_name, bet_type, profiles(display_name))
+`;
 const fieldsWithSchedule = "schedule_hidden, " + gameFields;
 
 export function createReminderStore(): ReminderStore {

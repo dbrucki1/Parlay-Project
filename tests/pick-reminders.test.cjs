@@ -6,7 +6,12 @@ const ownerEmail = "kyle.f.harris53@gmail.com";
 
 function fixture() {
     const game = { id: "game", title: "Test game", game_date: "2026-09-07", starts_at: "2026-09-08T00:15:00Z", status: "open",
-        picks: [{ user_id: "locked", is_locked: true }, { user_id: "draft", is_locked: false }] };
+        picks: [
+            { user_id: "locked", is_locked: true, selection: "Over 245.5", odds: -110, player_name: "Josh Allen",
+                team_name: "BUF", bet_type: "passing_yards", profiles: { display_name: "Alex" } },
+            { user_id: "draft", is_locked: false, selection: "-3.5", odds: 105, player_name: null,
+                team_name: "BUF", bet_type: "spread", profiles: { display_name: "Blake" } }
+        ] };
     const ledger = new Map(), sends = [], finishes = [];
     const store = {
         games: async () => [game], users: async () => ["locked", "draft", "missing"],
@@ -34,7 +39,23 @@ test("sends to all participants with missing or unlocked picks", async () => {
     assert.deepEqual(f.sends.map(s => s.payload.to), [[ownerEmail], ["missing@example.com"]]);
     assert.match(f.sends[0].payload.text, /8:15 PM EDT/);
     assert.match(f.sends[0].payload.text, /https:\/\/example.com\/dashboard/);
+    for (const { payload } of f.sends) {
+        assert.match(payload.text, /Picks already saved\n- Alex: Josh Allen · Passing Yards · Over 245\.5 \(-110\) \[Locked\]/);
+        assert.match(payload.text, /- Blake: BUF · Spread · -3\.5 \(\+105\) \[Unlocked\]/);
+    }
     assert.equal(f.finishes.filter(item => item.status === "sent").length, 2);
+});
+test("kickoff reminders include saved picks and show when a game has none", async () => {
+    const f = fixture();
+    f.options.now = () => new Date("2026-09-07T22:15:00Z");
+    await runPickReminders(f.options);
+    assert.match(f.sends[0].payload.text, /^Kickoff reminder:.*\n\nKickoff:.*\n\nPicks already saved/);
+
+    const empty = fixture();
+    empty.game.status = "upcoming";
+    empty.game.picks = [];
+    await runPickReminders(empty.options);
+    assert.match(empty.sends[0].payload.text, /No picks saved yet\.\n\nMove this game to Current Games/);
 });
 test("repeat and overlapping runs respect claimed deliveries", async () => {
     const f = fixture();

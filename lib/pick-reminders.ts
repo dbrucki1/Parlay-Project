@@ -1,6 +1,8 @@
 import { dueReminders, needsPickReminder, type ReminderGame, type ReminderKind } from "./reminder-schedule";
 import { formatKickoff } from "./game-time";
 import { isAllowedNotificationRecipient, isAllowedNotificationPayload } from "./notification-recipient";
+import { BET_TYPE_OPTIONS } from "./pick-fields";
+import { formatAmericanOdds } from "./odds";
 
 export type EmailPayload = { from: string; to: string[]; subject: string; text: string };
 export type ReminderClaim = { id: string; lease_token: string; payload: EmailPayload };
@@ -13,6 +15,20 @@ export type ReminderStore = {
     currentGame(id: string): Promise<ReminderGame | null>;
     finish(claim: ReminderClaim, status: "sent" | "failed" | "skipped", detail?: string): Promise<void>;
 };
+
+const betTypeLabels = new Map<string, string>(BET_TYPE_OPTIONS);
+
+function formatSavedPicks(picks: ReminderGame["picks"]) {
+    if (!picks.length) return "No picks saved yet.";
+    const lines = picks.map(pick => {
+        const name = pick.profiles?.display_name ?? "Player";
+        const target = pick.player_name || pick.team_name;
+        const betType = pick.bet_type && (betTypeLabels.get(pick.bet_type) ?? pick.bet_type.replaceAll("_", " "));
+        const selection = [target, betType, pick.selection].filter(Boolean).join(" · ");
+        return `- ${name}: ${selection} (${formatAmericanOdds(pick.odds)}) [${pick.is_locked ? "Locked" : "Unlocked"}]`;
+    });
+    return ["Picks already saved", ...lines].join("\n");
+}
 
 export async function runPickReminders(options: {
     store: ReminderStore;
@@ -35,6 +51,7 @@ export async function runPickReminders(options: {
     let attempts = 0;
 
     for (const { game, slots } of dueGames) {
+        const savedPicks = formatSavedPicks(game.picks);
         for (const slot of slots) {
             for (const userId of users) {
                 if (!needsPickReminder(game, userId)) continue;
@@ -52,7 +69,13 @@ export async function runPickReminders(options: {
                     const payload: EmailPayload = {
                         from, to: [email],
                         subject: `Lock your pick: ${game.title}`,
-                        text: `${slot.kind === "morning" ? "Game-day reminder" : "Kickoff reminder"}: your pick for ${game.title} has not been locked.\n\nKickoff: ${game.game_date} at ${formatKickoff(game.starts_at!)}.\n\n${game.status === "upcoming" ? "Move this game to Current Games, then add and lock your pick." : "Add your pick if needed, then lock it before kickoff."}\n\n${new URL("/dashboard", options.appUrl).href}`
+                        text: [
+                            `${slot.kind === "morning" ? "Game-day reminder" : "Kickoff reminder"}: your pick for ${game.title} has not been locked.`,
+                            `Kickoff: ${game.game_date} at ${formatKickoff(game.starts_at!)}.`,
+                            savedPicks,
+                            game.status === "upcoming" ? "Move this game to Current Games, then add and lock your pick." : "Add your pick if needed, then lock it before kickoff.",
+                            new URL("/dashboard", options.appUrl).href
+                        ].join("\n\n")
                     };
                     claim = await store.claim({ game, userId, kind: slot.kind, dueAt: slot.dueAt }, payload);
                     if (!claim) { summary.skipped++; continue; }

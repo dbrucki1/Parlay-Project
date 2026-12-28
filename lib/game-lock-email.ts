@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 import { isAllowedNotificationRecipient } from "./notification-recipient";
+import { formatAmericanOdds } from "./odds";
 
 type LockedPick = {
     id: string;
@@ -27,10 +28,6 @@ function escapeHtml(value: string) {
 function profileName(pick: LockedPick) {
     const profile = Array.isArray(pick.profiles) ? pick.profiles[0] : pick.profiles;
     return profile?.display_name ?? "Player";
-}
-
-function formattedOdds(odds: number) {
-    return `${odds > 0 ? "+" : ""}${odds}`;
 }
 
 export async function sendGameLockedEmails(parlayId: string) {
@@ -72,14 +69,14 @@ export async function sendGameLockedEmails(parlayId: string) {
 
     const picks = (game.picks ?? []) as LockedPick[];
     const pickText = picks
-        .map(pick => `${profileName(pick)}: ${pick.selection} (${formattedOdds(pick.odds)})`)
+        .map(pick => `${profileName(pick)}: ${pick.selection} (${formatAmericanOdds(pick.odds)})`)
         .join("\n");
     const pickHtml = picks
         .map(pick => `
             <tr>
                 <td style="padding:10px 12px;border-bottom:1px solid #334155;color:#cbd5e1;">${escapeHtml(profileName(pick))}</td>
                 <td style="padding:10px 12px;border-bottom:1px solid #334155;color:#f1f5f9;">${escapeHtml(pick.selection)}</td>
-                <td style="padding:10px 12px;border-bottom:1px solid #334155;color:#93c5fd;text-align:right;">${formattedOdds(pick.odds)}</td>
+                <td style="padding:10px 12px;border-bottom:1px solid #334155;color:#93c5fd;text-align:right;">${formatAmericanOdds(pick.odds)}</td>
             </tr>
         `)
         .join("");

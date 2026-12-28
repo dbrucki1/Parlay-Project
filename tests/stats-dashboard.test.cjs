@@ -16,12 +16,13 @@ function seasonGames(year, count, results) {
     });
 }
 
-function loadStatsPage(games, getPeriod) {
-    const profiles = ["Alex", "Blake", "Casey", "Drew"].map(name => ({ id: name, display_name: name }));
+function loadStatsPage(games, getPeriod, { positions = {}, names = ["Alex", "Blake", "Casey", "Drew"] } = {}) {
+    const profiles = names.map(name => ({ id: name, display_name: name }));
     return loadTs("app/stats/page.tsx", {
         react: { ...React, useState: initial => React.useState(initial === "all" ? getPeriod() : initial) },
         "@/lib/supabase-server": { getSupabaseServerClient: async () => ({
             auth: { getUser: async () => ({ data: { user: null } }) },
+            rpc: async () => ({ data: positions, error: null }),
             from: table => ({
                 select() { return this; }, eq() { return this; }, order() { return this; },
                 then(resolve) { return Promise.resolve({ data: table === "parlays" ? games : profiles }).then(resolve); }
@@ -97,4 +98,36 @@ test("Beat the Odds marks the biggest positive edge with at least ten decisions 
     period = "2024";
     assert.match(oddsStats(), /Even with expected/);
     assert.doesNotMatch(oddsStats(), /🐐/);
+});
+
+test("win rates by pick position follow the season and pool wins and losses in the overall row", async () => {
+    const currentSeason = seasonGames(2026, 5, index => index < 4 ? [
+        ["Alex", index === 3 ? "loss" : "win"], ["Blake", index === 3 ? "win" : "loss"], ["Casey", "push"]
+    ] : [["Blake", "loss"], ["Casey", "push"], ["Alex", "win"]]);
+    const previousSeason = seasonGames(2025, 2, index => index === 0 ? [
+        ["Casey", "win"], ["Alex", "loss"], ["Blake", "win"]
+    ] : [["Alex", "win"], ["Blake", "loss"], ["Casey", "loss"]]);
+    const positions = Object.fromEntries(currentSeason.flatMap(game =>
+        game.picks.map((pick, index) => [pick.id, index + 1])
+    ));
+    let period = "2026";
+    const Page = loadStatsPage([...currentSeason, ...previousSeason], () => period, { positions, names: ["Casey", "Alex", "Blake"] });
+    const dashboard = await Page();
+    const readTable = () => renderToStaticMarkup(dashboard).match(/<table aria-labelledby="pick-position-heading".*?<\/table>/s)[0];
+    const readRates = (table, player) => {
+        const row = table.match(new RegExp(`<tr><th scope="row"[^>]*>${player}<\\/th>(.*?)<\\/tr>`, "s"))[1];
+        return [...row.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map(match => match[1]);
+    };
+
+    const table = readTable();
+    assert.deepEqual([...table.matchAll(/<th scope="col"[^>]*>(.*?)<\/th>/g)].map(match => match[1]), ["Player", "1", "2", "3"]);
+    assert.deepEqual(readRates(table, "Alex"), ["75.0%", "—", "100.0%"]);
+    assert.deepEqual(readRates(table, "Blake"), ["0.0%", "25.0%", "—"]);
+    assert.deepEqual(readRates(table, "Casey"), ["—", "—", "—"]);
+    assert.deepEqual(readRates(table.slice(table.indexOf("<tfoot")), "Overall"), ["60.0%", "25.0%", "100.0%"]);
+
+    period = "all";
+    assert.deepEqual(readRates(readTable(), "Overall"), ["60.0%", "25.0%", "100.0%"]);
+    period = "2025";
+    assert.doesNotMatch(renderToStaticMarkup(dashboard), /pick-position-heading/);
 });

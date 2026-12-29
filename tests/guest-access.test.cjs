@@ -176,12 +176,12 @@ test("guest stats render completed results and profit without a login", async ()
     assert.match(html, /\+6.00 units/);
     assert.match(html, /Pick position stats are currently unavailable/);
     assert.match(html, /Player One/);
-    const opponentSection = html.slice(html.indexOf(">Win rate against team</h2>"));
-    assert.ok(html.indexOf(">Win rate by bet type</h2>") < html.indexOf(">Win rate against team</h2>"));
+    const opponentSection = html.slice(html.indexOf(">Win Rate Against Team</h2>"));
+    assert.ok(html.indexOf(">Win Rate by Bet Type</h2>") < html.indexOf(">Win Rate Against Team</h2>"));
     assert.match(opponentSection, /Picks by.*Whole group.*Player One/);
     assert.match(opponentSection, /Highlight.*All teams.*>PIT<.*Sort by.*Win percentage.*Total wins.*Alphabetically/);
     assert.doesNotMatch(opponentSection, /Bet includes|>BAL</);
-    assert.match(opponentSection, /<table aria-label="Win rate against team".*>PIT<.*100\.0%/);
+    assert.match(opponentSection, /<table aria-label="Win Rate Against Team".*>PIT<.*100\.0%/);
 });
 test("recent form and streaks follow same-day kickoff times and ignore later pushes", async () => {
     const completed = { ...game, status: "complete", starts_at: null };

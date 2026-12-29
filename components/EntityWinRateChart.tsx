@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { EntityKind, EntityRecord, EntityWinRates } from "@/lib/entity-win-rates";
 
 type SortOrder = "winRate" | "wins" | "alphabetical";
+const opponentTableTitle = "Win Rate Against Team";
 
 type Props = { users: { id: string; name: string }[] } & (
     { againstTeam: true; data: EntityWinRates["team"] } |
@@ -27,7 +28,7 @@ export default function EntityWinRateChart(props: Props) {
     const selectedRecord = records.find(record => record.name.toLocaleLowerCase() === selected) ?? null;
 
     return <section className="rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-100">{againstTeam ? "Win rate against team" : "Win rate by player or team"}</h2>
+        <h2 className="text-lg font-bold text-slate-100">{againstTeam ? opponentTableTitle : "Win Rate by Player or Team"}</h2>
         <p className="mt-1 text-sm text-slate-400">{againstTeam
             ? "Completed picks grouped by the opposing team. Pushes are excluded from win rates."
             : "Completed picks that name each player or team. Pushes are excluded from win rates; each pick counts once."}</p>
@@ -78,7 +79,7 @@ export default function EntityWinRateChart(props: Props) {
 
 function OpponentWinRateTable({ records, highlighted }: { records: EntityRecord[]; highlighted: EntityRecord | null }) {
     return <div className="mt-5 max-h-[32rem] overflow-auto rounded-lg border border-slate-700">
-        <table aria-label="Win rate against team" className="w-full min-w-96 text-sm">
+        <table aria-label={opponentTableTitle} className="w-full min-w-96 text-sm">
             <thead className="sticky top-0 bg-slate-800 text-xs font-semibold uppercase tracking-wide text-slate-300">
                 <tr>
                     <th scope="col" className="px-4 py-3 text-left">Opponent</th>

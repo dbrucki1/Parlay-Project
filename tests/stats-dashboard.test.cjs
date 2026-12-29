@@ -46,7 +46,7 @@ test("player record emojis follow the selected season and current decided-pick s
     let period = "2025";
     const Page = loadStatsPage(games, () => period);
     const dashboard = await Page();
-    const records = () => renderToStaticMarkup(dashboard).match(/>Player parlay records<\/h2>.*?<\/tbody>/s)[0];
+    const records = () => renderToStaticMarkup(dashboard).match(/>Player Parlay Records<\/h2>.*?<\/tbody>/s)[0];
 
     const previousSeason = records();
     assert.match(playerRow(previousSeason, "Alex"), /Alex .*💩.*6 .*😈.*L6 .*🚽🚽</s);
@@ -84,7 +84,7 @@ test("Beat the Odds marks the biggest positive edge with at least ten decisions 
     let period = "2025";
     const Page = loadStatsPage(games, () => period);
     const dashboard = await Page();
-    const oddsStats = () => renderToStaticMarkup(dashboard).match(/>Odds performance<\/h2>.*?<\/tbody>/s)[0];
+    const oddsStats = () => renderToStaticMarkup(dashboard).match(/>Odds Performance<\/h2>.*?<\/tbody>/s)[0];
 
     const odds = oddsStats();
     assert.match(playerRow(odds, "Alex"), /16\.67 points above<\/td>/);
@@ -130,4 +130,24 @@ test("win rates by pick position follow the season and pool wins and losses in t
     assert.deepEqual(readRates(readTable(), "Overall"), ["60.0%", "25.0%", "100.0%"]);
     period = "2025";
     assert.doesNotMatch(renderToStaticMarkup(dashboard), /pick-position-heading/);
+});
+
+test("Absolute Stinkers counts completed losses with zero winning legs for the selected season", async () => {
+    const legResults = [["loss", "loss"], ["loss", "push"], ["loss", "win"], ["push", "push"], ["loss", null]];
+    const games = [
+        ...seasonGames(2026, legResults.length, index => [["Alex", legResults[index][0]], ["Blake", legResults[index][1]]]),
+        ...seasonGames(2025, 1, () => [["Alex", "loss"], ["Blake", "loss"]])
+    ];
+    let period = "2026";
+    const Page = loadStatsPage(games, () => period);
+    const dashboard = await Page();
+    const stinkerCount = () => {
+        const groupSection = renderToStaticMarkup(dashboard).match(/>Group Parlay Performance<\/h2>.*?<\/section>/s)[0];
+        return Number(groupSection.match(/>Absolute Stinkers<\/p><p[^>]*>(\d+)<\/p>/)[1]);
+    };
+    assert.equal(stinkerCount(), 2);
+    period = "2025";
+    assert.equal(stinkerCount(), 1);
+    period = "all";
+    assert.equal(stinkerCount(), 3);
 });

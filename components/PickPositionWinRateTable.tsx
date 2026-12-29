@@ -3,7 +3,7 @@ import type { PickPositionRecord, PickPositionWinRates } from "@/lib/pick-positi
 export default function PickPositionWinRateTable({ data }: { data: PickPositionWinRates | null }) {
     return <section className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-sm">
         <div className="border-b border-slate-700 px-5 py-4">
-            <h2 id="pick-position-heading" className="text-lg font-bold text-slate-100">Win rate by pick position</h2>
+            <h2 id="pick-position-heading" className="text-lg font-bold text-slate-100">Win Rate by Pick Position</h2>
             <p className="mt-1 text-sm text-slate-400">Position 1 is the first pick locked. For games without a full lock order, positions follow entry time. Win rates count wins and losses from the 2026 season onward.</p>
         </div>
         {!data ? <p className="px-5 py-6 text-sm text-slate-400">Pick position stats are currently unavailable.</p> :

@@ -25,6 +25,7 @@ export type StatsDataset = {
         parlays: number;
         wins: number;
         losses: number;
+        absoluteStinkers: number;
         parlayKillerParlays: number;
         winRate: string;
         recentForm: string;
@@ -111,14 +112,15 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
 
         <section className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-sm">
             <div className="border-b border-slate-700 px-5 py-4">
-                <h2 className="text-lg font-bold text-slate-100">Group parlay performance</h2>
+                <h2 className="text-lg font-bold text-slate-100">Group Parlay Performance</h2>
             </div>
             <div className="divide-y divide-slate-700">
-                <MetricGroup label="Results">
+                <MetricGroup label="Results" columns={5}>
                     <GroupMetric label="Completed parlays" value={stats.groupStats.parlays} />
                     <GroupMetric label="Parlay wins" value={stats.groupStats.wins} tone="emerald" />
                     <GroupMetric label="Parlay losses" value={stats.groupStats.losses} tone="red" />
                     <GroupMetric label="Parlay win rate" value={stats.groupStats.winRate} tone="blue" />
+                    <GroupMetric label="Absolute Stinkers" value={stats.groupStats.absoluteStinkers} tone="red" />
                 </MetricGroup>
                 <MetricGroup label="Momentum">
                     <GroupMetric label="Recent parlay form" value={stats.groupStats.recentForm} />
@@ -136,7 +138,7 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
         </section>
 
         <section className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-sm">
-            <div className="border-b border-slate-700 px-5 py-4"><h2 className="text-lg font-bold text-slate-100">Player parlay records</h2></div>
+            <div className="border-b border-slate-700 px-5 py-4"><h2 className="text-lg font-bold text-slate-100">Player Parlay Records</h2></div>
             {!stats.playerStats.length ? <p className="px-5 py-10 text-center text-slate-500">No completed parlays for this period.</p> :
                 <div className="overflow-x-auto"><table className="w-full min-w-[50rem] text-left text-sm">
                     <thead className="bg-slate-800 text-xs uppercase tracking-wide text-slate-400"><tr>{recordHeadings.map(label => <th key={label} className="whitespace-nowrap px-5 py-3 font-semibold">{label}</th>)}</tr></thead>
@@ -163,7 +165,7 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
         {stats.pickPositionWinRates !== undefined && <PickPositionWinRateTable data={stats.pickPositionWinRates} />}
 
         <section className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-sm">
-            <div className="border-b border-slate-700 px-5 py-4"><h2 className="text-lg font-bold text-slate-100">Odds performance</h2></div>
+            <div className="border-b border-slate-700 px-5 py-4"><h2 className="text-lg font-bold text-slate-100">Odds Performance</h2></div>
             {!stats.playerStats.length ? <p className="px-5 py-10 text-center text-slate-500">No completed picks for this period.</p> :
                 <div className="overflow-x-auto"><table className="w-full min-w-[48rem] text-left text-sm">
                     <thead className="bg-slate-800 text-xs uppercase tracking-wide text-slate-400"><tr>{oddsHeadings.map(label => <th key={label} className="whitespace-nowrap px-5 py-3 font-semibold">{label}</th>)}</tr></thead>
@@ -180,7 +182,7 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
         </section>
 
         <section className="rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-sm">
-            <div className="mb-5"><h2 className="text-lg font-bold text-slate-100">Win percentage over time</h2></div>
+            <div className="mb-5"><h2 className="text-lg font-bold text-slate-100">Win Percentage Over Time</h2></div>
             <WinRateChart series={stats.chartSeries} dates={stats.dates} />
         </section>
         <EntityWinRateChart data={stats.entityWinRates} users={users} />
@@ -230,12 +232,14 @@ function GroupMetric({ label, value, tone = "slate" }: {
     </div>;
 }
 
-function MetricGroup({ label, children }: {
+function MetricGroup({ label, children, columns = 4 }: {
     label: string;
     children: React.ReactNode;
+    columns?: 4 | 5;
 }) {
+    const layout = columns === 5 ? "lg:grid-cols-5 sm:max-lg:[&>:last-child]:col-span-2" : "lg:grid-cols-4";
     return <div>
         <h3 className="bg-slate-950/40 px-5 py-2 text-xs font-semibold uppercase tracking-widest text-slate-500">{label}</h3>
-        <div className="grid gap-px bg-slate-700 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
+        <div className={`grid gap-px bg-slate-700 sm:grid-cols-2 ${layout}`}>{children}</div>
     </div>;
 }

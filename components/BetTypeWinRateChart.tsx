@@ -15,7 +15,7 @@ export default function BetTypeWinRateChart({ data, users }: { data: BetTypeWinR
     });
 
     return <section className="rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-slate-100">Win rate by bet type</h2>
+        <h2 className="text-lg font-bold text-slate-100">Win Rate by Bet Type</h2>
         <p className="mt-1 text-sm text-slate-400">Completed picks grouped by market. Pushes are excluded from win rates; each pick counts once.</p>
         <div className="mt-5 flex flex-wrap gap-3">
             <label className="flex flex-col gap-1 text-sm text-slate-300">Picks by

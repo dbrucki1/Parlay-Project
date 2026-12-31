@@ -121,6 +121,44 @@ test("current games show same-day kickoffs earliest first", async () => {
     const html = renderToStaticMarkup(await Page());
     assert.match(html, /Current Games.*GB vs CHI.*BUF vs DEN.*LAR vs SEA.*Kickoff TBD/s);
 });
+test("Games highlights the nearest multi-game day above Current Games", async () => {
+    const christmas = { ...game, game_date: "2026-12-25" };
+    const saturday = { ...game, game_date: "2027-01-02", status: "upcoming" };
+    const games = [
+        { ...christmas, id: "evening", title: "LAR vs SEA", starts_at: "2026-12-26T01:15:00Z" },
+        { ...christmas, id: "early", title: "GB vs CHI", starts_at: "2026-12-25T18:00:00Z", status: "complete" },
+        { ...christmas, id: "afternoon", title: "BUF vs DEN", starts_at: "2026-12-25T21:30:00Z" },
+        { ...saturday, id: "kc", title: "KC vs LAC", starts_at: "2027-01-03T01:00:00Z" },
+        { ...saturday, id: "was", title: "WAS vs JAX", starts_at: "2027-01-02T21:30:00Z" },
+        { ...saturday, id: "hidden", title: "Hidden game", schedule_hidden: true },
+        { ...game, id: "single", game_date: "2027-01-03", starts_at: "2027-01-04T01:20:00Z" }
+    ];
+    const db = {
+        auth: { getUser: async () => ({ data: { user: { id: "player" } } }) },
+        from: table => ({
+            select() { return this; },
+            in() { return this; },
+            order() { return table === "parlays" ? this : Promise.resolve({ data: profiles, error: null }); },
+            overrideTypes: async () => ({ data: games, error: null })
+        })
+    };
+    let now = new Date("2026-12-26T00:30:00Z");
+    const Banner = loadTs("components/MultiGameDayBanner.tsx").default;
+    const Page = loadTs("app/dashboard/page.tsx", {
+        ...uiMocks,
+        "@/app/actions/games": { ...uiMocks["@/app/actions/games"], ensurePrimeTimeGames: async () => {} },
+        "@/components/MultiGameDayBanner": { default: props => React.createElement(Banner, { ...props, now }) },
+        "@/lib/supabase-server": { getSupabaseServerClient: async () => db }
+    }).default;
+    const christmasHtml = renderToStaticMarkup(await Page());
+    assert.match(christmasHtml, /3 games today.*GB vs CHI.*BUF vs DEN.*LAR vs SEA.*8:15 PM EST.*Current Games/s);
+    now = new Date("2026-12-31T15:00:00Z");
+    const saturdayHtml = renderToStaticMarkup(await Page());
+    assert.match(saturdayHtml, /2 games on Saturday, January 2.*WAS vs JAX.*KC vs LAC.*Current Games/s);
+    assert.doesNotMatch(saturdayHtml, /Hidden game/);
+    now = new Date("2027-01-03T15:00:00Z");
+    assert.doesNotMatch(renderToStaticMarkup(await Page()), /multi-game-day-heading/);
+});
 test("signed-in dashboard loads before the NFL schedule migration and honors hidden games afterward", async () => {
     let migrated = false;
     const selects = [];

@@ -4,6 +4,7 @@ import CreateGameForm from "@/components/CreateGameForm";
 import { ensurePrimeTimeGames } from "@/app/actions/games";
 import UpcomingGameCard from "@/components/UpcomingGameCard";
 import SeasonReviewCard from "@/components/SeasonReviewCard";
+import MultiGameDayBanner from "@/components/MultiGameDayBanner";
 import { compareGamesEarliestFirst, compareGamesNewestFirst } from "@/lib/game-time";
 import { getBadBeatPickId, isBadBeatsTableMissing } from "@/lib/bad-beats";
 import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
@@ -64,9 +65,11 @@ export default async function Dashboard() {
 
     const seasonReview = buildSeasonReview(parlays ?? [], profiles ?? []);
     const reviewCard = seasonReview && <SeasonReviewCard review={seasonReview} />;
+    const multiGameBanner = <MultiGameDayBanner games={[...currentGames, ...upcomingGames, ...completedGames]} />;
 
     if (!user) {
         return <main className="space-y-10">
+            {multiGameBanner}
             {reviewCard}
             {[
                 { title: "Current Games", games: currentGames, empty: "No current games." },
@@ -107,6 +110,7 @@ export default async function Dashboard() {
 
         <main className="space-y-10">
 
+            {multiGameBanner}
             {reviewCard}
 
 

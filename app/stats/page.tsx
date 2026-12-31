@@ -8,46 +8,11 @@ import { buildBetTypeWinRates } from "@/lib/bet-type-win-rates";
 import { buildOpponentWinRates } from "@/lib/opponent-win-rates";
 import { buildPickPositionWinRates } from "@/lib/pick-position-win-rates";
 import { compareGamesNewestFirst } from "@/lib/game-time";
-
-type ParlayOutcome = "win" | "loss" | "push";
-
-function getParlayOutcome(results: Array<string | null>): ParlayOutcome {
-    if (results.some(result => result === "loss")) return "loss";
-    if (results.some(result => result === "win")) return "win";
-    return "push";
-}
+import { getSeasonYear } from "@/lib/football-calendar";
+import { getParlayOutcome, getStreakStats, isAbsoluteStinker } from "@/lib/parlay-stats";
 
 function formatWinRate(wins: number, total: number) {
     return total ? `${((wins / total) * 100).toFixed(2)}%` : "0.00%";
-}
-
-function getSeasonYear(gameDate: string) {
-    const [year, month] = gameDate.split("-").map(Number);
-    return String(month <= 2 ? year - 1 : year);
-}
-
-function getStreakStats(outcomes: ParlayOutcome[]) {
-    let current: "win" | "loss" | null = null;
-    let currentCount = 0;
-    let biggestWinStreak = 0;
-    let biggestLossStreak = 0;
-
-    for (const outcome of outcomes) {
-        if (outcome === "push") continue;
-        if (outcome === current) currentCount++;
-        else {
-            current = outcome;
-            currentCount = 1;
-        }
-        if (outcome === "win") biggestWinStreak = Math.max(biggestWinStreak, currentCount);
-        else biggestLossStreak = Math.max(biggestLossStreak, currentCount);
-    }
-
-    return {
-        recentForm: current ? `${current === "win" ? "W" : "L"}${currentCount}` : "—",
-        biggestWinStreak,
-        biggestLossStreak
-    };
 }
 
 export default async function StatsPage() {
@@ -97,7 +62,7 @@ export default async function StatsPage() {
         .filter(parlay => parlay.picks?.length)
         .map(parlay => ({
             ...parlay,
-            outcome: getParlayOutcome(parlay.picks.map(pick => pick.result ?? null))
+            outcome: getParlayOutcome(parlay.picks.map(pick => pick.result))
         }))
         .sort((a, b) => compareGamesNewestFirst(b, a));
 
@@ -221,10 +186,8 @@ export default async function StatsPage() {
         );
         const groupTotals = games.reduce((group, parlay) => {
             if (parlay.outcome === "win") group.wins++;
-            if (parlay.outcome === "loss") {
-                group.losses++;
-                if (parlay.picks.every(pick => pick.result === "loss" || pick.result === "push")) group.absoluteStinkers++;
-            }
+            if (parlay.outcome === "loss") group.losses++;
+            if (isAbsoluteStinker(parlay.picks.map(pick => pick.result))) group.absoluteStinkers++;
             if (parlay.picks.some(pick => pick.parlay_killer)) group.parlayKillerParlays++;
 
             const impliedProbability = parlay.total_odds === null

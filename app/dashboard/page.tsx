@@ -3,9 +3,11 @@ import GameCard from "@/components/GameCard";
 import CreateGameForm from "@/components/CreateGameForm";
 import { ensurePrimeTimeGames } from "@/app/actions/games";
 import UpcomingGameCard from "@/components/UpcomingGameCard";
+import SeasonReviewCard from "@/components/SeasonReviewCard";
 import { compareGamesEarliestFirst, compareGamesNewestFirst } from "@/lib/game-time";
 import { getBadBeatPickId, isBadBeatsTableMissing } from "@/lib/bad-beats";
 import { isMissingNflScheduleColumn } from "@/lib/nfl-schedule-schema";
+import { buildSeasonReview } from "@/lib/season-review";
 import type { Parlay } from "@/lib/types";
 
 type DashboardGame = Parlay & { schedule_hidden?: boolean };
@@ -13,7 +15,7 @@ type DashboardGame = Parlay & { schedule_hidden?: boolean };
 const gameFields = `
     id, title, game_date, starts_at, status, created_by,
     total_odds, notes, season, week, primetime_type,
-    picks (id, user_id, selection, player_name, bet_type, team_name, odds, is_locked, result)
+    picks (id, user_id, selection, player_name, bet_type, team_name, odds, is_locked, result, parlay_killer)
 `;
 
 export default async function Dashboard() {
@@ -60,8 +62,12 @@ export default async function Dashboard() {
         ?.filter(p => p.status === "complete")
         .sort(compareGamesNewestFirst) ?? [];
 
+    const seasonReview = buildSeasonReview(parlays ?? [], profiles ?? []);
+    const reviewCard = seasonReview && <SeasonReviewCard review={seasonReview} />;
+
     if (!user) {
         return <main className="space-y-10">
+            {reviewCard}
             {[
                 { title: "Current Games", games: currentGames, empty: "No current games." },
                 { title: "Completed Games", games: completedGames, empty: "No completed games." }
@@ -100,6 +106,8 @@ export default async function Dashboard() {
     return (
 
         <main className="space-y-10">
+
+            {reviewCard}
 
 
             {/* CURRENT GAMES */}

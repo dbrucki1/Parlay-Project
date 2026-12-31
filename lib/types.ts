@@ -12,6 +12,7 @@ export interface Pick {
     team_name?: string | null;
     odds: number;
     is_locked?: boolean;
+    parlay_killer?: boolean;
 
     result?: string;
     notes?: string;

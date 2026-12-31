@@ -1,5 +1,10 @@
 export type FootballStage = "regular" | "wild_card" | "divisional" | "conference" | "super_bowl";
 
+export function getSeasonYear(gameDate: string) {
+    const [year, month] = gameDate.split("-").map(Number);
+    return String(month <= 2 ? year - 1 : year);
+}
+
 export function getFootballMetadata(dateString: string) {
     const date = new Date(`${dateString}T12:00:00`);
     const calendarYear = date.getFullYear();

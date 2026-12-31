@@ -12,7 +12,7 @@ export default function LockPickButton({
 }) {
     function confirmLock(event: FormEvent<HTMLFormElement>) {
         const shouldLock = window.confirm(
-            "Lock this pick? You will not be able to edit it afterward."
+            "Lock this pick? Its selection will be final."
         );
 
         if (!shouldLock) event.preventDefault();

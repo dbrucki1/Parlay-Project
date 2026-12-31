@@ -7,7 +7,7 @@ const { loadTs } = require("./load-ts.cjs");
 const blocked = () => { throw new Error("Unexpected write"); };
 const uiMocks = {
     "@/app/actions/games": { updateGameStartTime: blocked, createGame: blocked, ensurePrimeTimeGames: blocked },
-    "@/app/actions/picks": { savePick: blocked, lockPick: blocked },
+    "@/app/actions/picks": { savePick: blocked, lockPick: blocked, savePickOdds: blocked },
     "@/app/actions/parlays": { deleteGame: blocked, completeGame: blocked, promoteGame: blocked },
     "@/app/actions/results": { saveGameResults: blocked }
 };
@@ -34,12 +34,29 @@ test("guest game cards show unlocked picks and kickoff without mutation controls
 test("participant game cards retain editing and pick controls", () => {
     const Card = loadTs("components/GameCard.tsx", uiMocks).default;
     const parlay = { ...game, schedule_notice: "NFL kickoff is 2026-09-07 at 7:00 PM EDT." };
-    const html = renderToStaticMarkup(React.createElement(Card, { parlay, profiles, currentUserId: "player" }));
+    const group = [...profiles, { id: "teammate", display_name: "Teammate" }];
+    const html = renderToStaticMarkup(React.createElement(Card, { parlay, profiles: group, currentUserId: "player" }));
     assert.match(html, /<button/);
     assert.match(html, /Delete BAL vs PIT/);
     assert.match(html, /Edit start time/);
     assert.match(html, /Lock My Pick/);
+    assert.match(html, /Edit Leg Odds/);
     assert.match(html, /NFL kickoff is 2026-09-07 at 7:00 PM EDT/);
+});
+test("the final picker can review leg odds before locking", () => {
+    const Card = loadTs("components/GameCard.tsx", uiMocks).default;
+    const teammate = { id: "teammate", display_name: "Teammate" };
+    const parlay = { ...game, picks: [
+        ...game.picks,
+        { ...game.picks[0], id: "teammate-pick", user_id: teammate.id, is_locked: true }
+    ] };
+    const showCard = (currentUserId, status = "open") => renderToStaticMarkup(React.createElement(Card, {
+        parlay: { ...parlay, status }, profiles: [...profiles, teammate], currentUserId
+    }));
+    assert.match(showCard("player"), /Review Odds &amp; Lock/);
+    assert.doesNotMatch(showCard("player"), />Lock My Pick</);
+    assert.match(showCard(teammate.id), />Edit Leg Odds</);
+    assert.doesNotMatch(showCard("player", "locked"), /Review Odds &amp; Lock|Edit Leg Odds/);
 });
 test("guest dashboard shows current and completed games without mutation controls", async () => {
     let statuses;
@@ -249,6 +266,7 @@ test("direct mutation actions reject guests before accessing writable data", asy
         await assert.rejects(action(form), /not authenticated/);
     }
     assert.match((await picks.savePick(form)).error, /sign in/i);
+    assert.match((await picks.savePickOdds(form)).error, /sign in/i);
     assert.match((await results.saveGameResults(form)).error, /sign in/i);
     await games.ensurePrimeTimeGames();
 });

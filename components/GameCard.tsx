@@ -8,6 +8,7 @@ import GameActions from "./GameActions";
 import DeleteGameButton from "./DeleteGameButton";
 import LockPickButton from "./LockPickButton";
 import GameResultsForm from "./GameResultsForm";
+import GameOddsEditor from "./GameOddsEditor";
 import GameStartTime from "./GameStartTime";
 import type { BadBeatControl } from "@/lib/bad-beats";
 
@@ -54,6 +55,11 @@ export default function GameCard({
         parlay.picks.every(pick => Boolean(pick.result));
     const hasTotalOdds = parlay.total_odds !== null && parlay.total_odds !== undefined;
     const lockedPickCount = parlay.picks.filter(pick => pick.is_locked).length;
+    const canEditOdds = parlay.status === "open" && parlay.picks.length > 0 &&
+        profiles.some(profile => profile.id === currentUserId);
+    const finalPickId = canEditOdds && myPick && !myPick.is_locked && profiles.every(profile =>
+        profile.id === currentUserId || parlay.picks.some(pick => pick.user_id === profile.id && pick.is_locked))
+        ? myPick.id : undefined;
     const completionMessage = !hasAllResults && !hasTotalOdds
         ? "Enter all pick results and total odds before completing."
         : !hasAllResults
@@ -193,7 +199,7 @@ export default function GameCard({
                                 gameTitle={parlay.title}
                                 existingPick={myPick}
                             />
-                            {myPick && <LockPickButton pickId={myPick.id} />}
+                            {myPick && !finalPickId && <LockPickButton pickId={myPick.id} />}
                         </div>
                     )
 
@@ -205,6 +211,7 @@ export default function GameCard({
 
                 )}
 
+                {canEditOdds && <GameOddsEditor parlay={parlay} profiles={profiles} finalPickId={finalPickId} />}
                 <GameActions
                     status={parlay.status}
                     id={parlay.id}

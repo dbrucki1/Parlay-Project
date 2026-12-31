@@ -118,15 +118,19 @@ export async function savePick(formData: FormData) {
 
     if (existingPick) {
         // Update existing pick
-        const { error } = await supabase
+        const { data: updated, error } = await supabase
             .from("picks")
             .update(pickDetails)
-            .eq("id", existingPick.id);
+            .eq("id", existingPick.id)
+            .eq("is_locked", false)
+            .select("id")
+            .maybeSingle();
 
         if (error) {
             console.error("Error updating pick:", error);
             return { error: "Unable to update this pick. Please try again." } satisfies SavePickResult;
         }
+        if (!updated) return { error: "This pick changed. Refresh the game and try again." } satisfies SavePickResult;
     } else {
         // Create new pick
         const { error } = await supabase
@@ -151,68 +155,78 @@ export async function savePick(formData: FormData) {
     return { success: true } satisfies SavePickResult;
 }
 
+type OddsChange = { pick_id: string; odds: number; previous_odds: number };
+
+async function updateOpenGame(
+    supabase: Awaited<ReturnType<typeof getSupabaseServerClient>>,
+    parlayId: string | null,
+    changes: OddsChange[],
+    lockPickId: string | null
+) {
+    const { data: lockedGameId, error } = await supabase.rpc("update_open_game_picks", {
+        p_parlay_id: parlayId,
+        p_pick_odds: changes,
+        p_lock_pick_id: lockPickId
+    });
+    if (error) {
+        if (error.code === "40001") revalidatePath("/dashboard");
+        if (["P0001", "42501", "22023", "40001"].includes(error.code)) return error.message;
+        if (error.code === "PGRST202") return "The new database migration is needed to update odds or lock picks.";
+        console.error("Unable to update open game picks:", error);
+        return "The changes could not be saved. Please try again.";
+    }
+    if (typeof lockedGameId === "string") {
+        try {
+            await sendGameLockedEmails(lockedGameId);
+        } catch (emailError) {
+            console.error("Game locked, but notification email failed:", emailError);
+        }
+    }
+    revalidatePath("/dashboard");
+}
+
 export async function lockPick(formData: FormData) {
     const pickId = formData.get("pickId")?.toString();
     if (!pickId) throw new Error("Missing pick id");
 
     const supabase = await getSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("User not authenticated");
+    if (!user || user.is_anonymous) throw new Error("User not authenticated");
 
-    const { data: pick, error: pickError } = await supabase
-        .from("picks")
-        .select("id, parlay_id, user_id, is_locked, parlays!inner(status, created_by)")
-        .eq("id", pickId)
-        .single();
+    const error = await updateOpenGame(supabase, null, [], pickId);
+    if (error) throw new Error(error);
+}
 
-    if (pickError) throw pickError;
-    const parlay = Array.isArray(pick.parlays) ? pick.parlays[0] : pick.parlays;
-    const canLockPick = pick.user_id === user.id || parlay?.created_by === user.id;
-    if (!canLockPick) throw new Error("You do not have permission to lock this pick");
-    if (pick.is_locked) return;
-    if (parlay?.status !== "open") throw new Error("This game is not accepting picks");
+function readOddsInteger(field: FormDataEntryValue | null) {
+    if (typeof field !== "string" || !/^[+-]?\d+$/.test(field.trim())) return null;
+    const value = Number(field);
+    return value >= -2147483648 && value <= 2147483647 ? value : null;
+}
 
-    const { error: lockError } = await supabase
-        .from("picks")
-        .update({ is_locked: true })
-        .eq("id", pickId);
+export async function savePickOdds(formData: FormData): Promise<SavePickResult> {
+    const supabase = await getSupabaseServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user || user.is_anonymous) return { error: "Sign in to update leg odds." };
 
-    if (lockError) throw lockError;
-
-    const [{ data: profiles, error: profilesError }, { data: picks, error: picksError }] = await Promise.all([
-        supabase.from("profiles").select("id"),
-        supabase.from("picks").select("user_id, is_locked").eq("parlay_id", pick.parlay_id)
-    ]);
-
-    if (profilesError) throw profilesError;
-    if (picksError) throw picksError;
-
-    const lockedUserIds = new Set(
-        (picks ?? []).filter(item => item.is_locked).map(item => item.user_id)
-    );
-    const everyPickIsLocked = Boolean(profiles?.length) &&
-        profiles.every(profile => lockedUserIds.has(profile.id));
-
-    if (everyPickIsLocked) {
-        const { data: lockedGame, error: gameLockError } = await supabase
-            .from("parlays")
-            .update({ status: "locked" })
-            .eq("id", pick.parlay_id)
-            .eq("status", "open")
-            .select("id")
-            .maybeSingle();
-
-        if (gameLockError) throw gameLockError;
-
-        if (lockedGame) {
-            try {
-                await sendGameLockedEmails(pick.parlay_id);
-            } catch (emailError) {
-                // A notification outage should never undo a successfully locked game.
-                console.error("Game locked, but notification email failed:", emailError);
-            }
-        }
+    const parlayId = formData.get("parlayId");
+    const lockPickId = formData.get("lockPickId");
+    const pickIds = formData.getAll("oddsPickId");
+    if (typeof parlayId !== "string" || !parlayId || (lockPickId !== null && typeof lockPickId !== "string") ||
+        !pickIds.length || new Set(pickIds).size !== pickIds.length) {
+        return { error: "Refresh the game and try again." };
     }
 
-    revalidatePath("/dashboard");
+    const changes: OddsChange[] = [];
+    for (const id of pickIds) {
+        const odds = readOddsInteger(formData.get("odds-" + id));
+        const previousOdds = readOddsInteger(formData.get("previousOdds-" + id));
+        if (typeof id !== "string" || odds === null || previousOdds === null || !isValidAmericanOdds(odds)) {
+            return { error: "Enter valid American odds for every leg, such as +150 or -110." };
+        }
+        if (lockPickId || odds !== previousOdds) changes.push({ pick_id: id, odds, previous_odds: previousOdds });
+    }
+    if (!changes.length) return { success: true };
+
+    const error = await updateOpenGame(supabase, parlayId, changes, lockPickId);
+    return error ? { error } : { success: true };
 }

@@ -27,6 +27,7 @@ export type StatsDataset = {
         losses: number;
         absoluteStinkers: number;
         parlayKillerParlays: number;
+        parlayKillerLuckiness: string;
         winRate: string;
         recentForm: string;
         biggestWinStreak: number;
@@ -122,11 +123,12 @@ export default function StatsDashboard({ datasets, canExport }: { datasets: Stat
                     <GroupMetric label="Parlay win rate" value={stats.groupStats.winRate} tone="blue" />
                     <GroupMetric label="Absolute Stinkers" value={stats.groupStats.absoluteStinkers} tone="red" />
                 </MetricGroup>
-                <MetricGroup label="Momentum">
+                <MetricGroup label="Momentum" columns={5}>
                     <GroupMetric label="Recent parlay form" value={stats.groupStats.recentForm} />
                     <GroupMetric label="Best win streak" value={stats.groupStats.biggestWinStreak} tone="emerald" />
                     <GroupMetric label="Worst loss streak" value={stats.groupStats.biggestLossStreak} tone="red" />
                     <GroupMetric label="Parlay killer parlays" value={stats.groupStats.parlayKillerParlays} tone="red" />
+                    <GroupMetric label="Parlay Killer Luckiness" value={stats.groupStats.parlayKillerLuckiness} tone="amber" />
                 </MetricGroup>
                 <MetricGroup label="Odds">
                     <GroupMetric label="Average parlay odds" value={stats.groupStats.averageOdds} />

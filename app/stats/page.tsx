@@ -221,6 +221,9 @@ export default async function StatsPage() {
             losses: groupTotals.losses,
             absoluteStinkers: groupTotals.absoluteStinkers,
             parlayKillerParlays: groupTotals.parlayKillerParlays,
+            parlayKillerLuckiness: groupTotals.losses
+                ? formatWinRate(groupTotals.parlayKillerParlays, groupTotals.losses)
+                : "—",
             winRate: formatWinRate(groupTotals.wins, groupTotals.wins + groupTotals.losses),
             ...groupStreaks,
             averageOdds: formatAverageAmericanOdds(

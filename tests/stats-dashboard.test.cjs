@@ -151,3 +151,25 @@ test("Absolute Stinkers counts completed losses with zero winning legs for the s
     period = "all";
     assert.equal(stinkerCount(), 3);
 });
+
+test("Parlay Killer Luckiness counts the share of losses that were Parlay Killer Parlays", async () => {
+    const games = [
+        ...seasonGames(2026, 5, index => {
+            if (index < 2) return [["Alex", "loss", true], ["Blake", "win"]];
+            const result = ["loss", "win", "push"][index - 2];
+            return [["Alex", result], ["Blake", result]];
+        }),
+        ...seasonGames(2025, 1, () => [["Alex", "win"], ["Blake", "win"]]),
+        ...seasonGames(2024, 1, () => [["Alex", "loss"], ["Blake", "loss"]])
+    ];
+    let period = "2026";
+    const Page = loadStatsPage(games, () => period);
+    const dashboard = await Page();
+    const readLuckiness = () => renderToStaticMarkup(dashboard)
+        .match(/>Parlay Killer Luckiness<\/p><p[^>]*>(.*?)<\/p>/)[1];
+    assert.equal(readLuckiness(), "66.67%");
+    period = "2025";
+    assert.equal(readLuckiness(), "—");
+    period = "2024";
+    assert.equal(readLuckiness(), "0.00%");
+});
